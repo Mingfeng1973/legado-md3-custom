@@ -1,5 +1,7 @@
 package io.legado.app.feature.reader.core.model
 
+import java.text.DecimalFormat
+
 enum class ReaderTipValueType {
     NONE,
     CHAPTER_TITLE,
@@ -46,9 +48,9 @@ object ReaderTipValueFormatter {
             ReaderTipValueType.CHAPTER_TITLE -> chapterTitle
             ReaderTipValueType.TIME -> time
             ReaderTipValueType.BATTERY -> "$batteryPercent%"
-            ReaderTipValueType.PAGE -> "${pageIndex + 1}/$pageCountText"
+            ReaderTipValueType.PAGE -> pageText()
             ReaderTipValueType.TOTAL_PROGRESS -> readProgress
-            ReaderTipValueType.PAGE_AND_TOTAL -> "${pageIndex + 1}/$pageCountText  $readProgress"
+            ReaderTipValueType.PAGE_AND_TOTAL -> "${pageText()}  $readProgress"
             ReaderTipValueType.BOOK_NAME -> bookName
             ReaderTipValueType.TIME_BATTERY -> "$time $batteryPercent%"
             ReaderTipValueType.CHAPTER_INDEX_AND_TOTAL -> "${chapterIndex + 1}/$chapterCount"
@@ -56,6 +58,20 @@ object ReaderTipValueFormatter {
             ReaderTipValueType.CUSTOM -> resolveCustom(customTemplate, context)
             ReaderTipValueType.WHOLE_BOOK_PAGE -> wholeBookPage()
             ReaderTipValueType.WHOLE_BOOK_PAGE_AND_PROGRESS -> "${wholeBookPage()}  $readProgress"
+        }
+    }
+
+    /**
+     * 普通页码优先显示整书页码。取不到整书页数（例如在线书尚未估算）时才退回章内页码。
+     * “全文页数”类提示仍走各自带本地化前缀的 [wholeBookPageText] 格式。
+     */
+    private fun ReaderTipValueContext.pageText(): String {
+        val wholeIndex = wholeBookPageIndex
+        val wholeCount = wholeBookPageCount
+        return if (wholeIndex != null && wholeCount != null && wholeCount > 0) {
+            "$wholeIndex/$wholeCount"
+        } else {
+            "${pageIndex + 1}/$pageCountText"
         }
     }
 
@@ -95,4 +111,44 @@ object ReaderTipValueFormatter {
         else (pageCount - pageIndex - 1).coerceAtLeast(0).toString()
 
     const val UNKNOWN_PAGE_COUNT = "-"
+}
+
+/**
+ * 阅读进度：有整书页数时按整书页码计算，避免把大量前置小章节按“章节数量”摊成 78% 之类的虚高进度。
+ * 没有整书页数时退回旧的“章节序号 + 章内页”算法；未真正到最后一页不显示 100%。
+ */
+internal fun readerProgressText(
+    chapterIndex: Int,
+    chapterCount: Int,
+    pageIndex: Int,
+    pageCount: Int,
+    wholeBookPageIndex: Int? = null,
+    wholeBookPageCount: Int? = null,
+): String {
+    if (chapterCount <= 0) return "0.0%"
+    val formatter = DecimalFormat("0.0%")
+    if (wholeBookPageIndex != null && wholeBookPageCount != null && wholeBookPageCount > 0) {
+        val current = wholeBookPageIndex.coerceIn(1, wholeBookPageCount)
+        var progress = formatter.format(current.toDouble() / wholeBookPageCount)
+        if (progress == "100.0%" &&
+            (chapterIndex + 1 != chapterCount || pageIndex + 1 != pageCount)
+        ) {
+            progress = "99.9%"
+        }
+        return progress
+    }
+    if (pageCount <= 0) {
+        if (chapterIndex == 0) return "0.0%"
+        return formatter.format((chapterIndex + 1.0) / chapterCount)
+    }
+    var progress = formatter.format(
+        chapterIndex.toDouble() / chapterCount +
+            (pageIndex + 1.0) / (chapterCount * pageCount.toDouble()),
+    )
+    if (progress == "100.0%" &&
+        (chapterIndex + 1 != chapterCount || pageIndex + 1 != pageCount)
+    ) {
+        progress = "99.9%"
+    }
+    return progress
 }
