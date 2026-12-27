@@ -56,4 +56,50 @@ class OpdsParserTest {
             entry.thumbnailUrl,
         )
     }
+
+    @Test
+    fun `legacy cbeta static catalog links use the working stable epub endpoint`() {
+        val xml = """
+            <?xml version='1.0' encoding='UTF-8' ?>
+            <feed xmlns="https://www.w3.org/2005/Atom">
+                <title>CBETA ePub OPDS Catalog T01</title>
+                <entry>
+                    <title>T01n0001 長阿含經 (22卷)</title>
+                    <id>https://cbetaonline.dila.edu.tw/getData.php?type=ebooks_export&amp;export_type=epub&amp;work=T0001</id>
+                    <link rel='https://opds-spec.org/acquisition'
+                        href='https://cbetaonline.dila.edu.tw/getData.php?type=ebooks_export&amp;export_type=epub&amp;work=T0001'
+                        type='application/epub+zip'/>
+                </entry>
+                <entry>
+                    <title>X50n0816 成唯識論演秘釋 (1卷)</title>
+                    <link rel='https://opds-spec.org/acquisition'
+                        href='https://cbetaonline.dila.edu.tw/getData.php?type=ebooks_export&amp;export_type=epub&amp;work=X0816'
+                        type='application/epub+zip'/>
+                </entry>
+                <entry>
+                    <title>ZW01n0001 志彙 (1卷)</title>
+                    <link rel='https://opds-spec.org/acquisition'
+                        href='https://cbetaonline.dila.edu.tw/getData.php?type=ebooks_export&amp;export_type=epub&amp;work=ZWa001'
+                        type='application/epub+zip'/>
+                </entry>
+            </feed>
+        """.trimIndent()
+
+        val entries = OpdsParser.parse(xml).entries
+
+        assertEquals(
+            "https://cbdata.dila.edu.tw/stable/download/epub/T/T0001.epub",
+            entries[0].href,
+        )
+        assertEquals(
+            "https://cbdata.dila.edu.tw/stable/download/epub/X/X0816.epub",
+            entries[1].href,
+        )
+        assertEquals(
+            "https://cbdata.dila.edu.tw/stable/download/epub/ZW/ZWa001.epub",
+            entries[2].href,
+        )
+        assertEquals("application/epub+zip", entries[0].mimeType)
+        assertFalse(entries[0].isDirectory)
+    }
 }
