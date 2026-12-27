@@ -48,10 +48,15 @@ object OpdsParser {
     fun parse(xml: String, baseUrl: String? = null): OpdsFeed {
         fun resolve(href: String): String {
             if (href.isBlank()) return href
-            val base = baseUrl?.takeIf { it.isNotBlank() } ?: return href
-            return runCatching { java.net.URI(base).resolve(href).toString() }.getOrElse {
-                runCatching { java.net.URL(java.net.URL(base), href).toString() }.getOrDefault(href)
+            val base = baseUrl?.takeIf { it.isNotBlank() }
+            val resolved = if (base == null) {
+                href
+            } else {
+                runCatching { java.net.URI(base).resolve(href).toString() }.getOrElse {
+                    runCatching { java.net.URL(java.net.URL(base), href).toString() }.getOrDefault(href)
+                }
             }
+            return normalizeCbetaDownloadHref(resolved)
         }
 
         val normalizedXml = xml.replace(GLYPH_TAG, "")
@@ -162,6 +167,37 @@ object OpdsParser {
             nextPageUrl = nextPageUrl,
         )
     }
+
+    /**
+     * CBETA 的旧静态 OPDS 目录仍然给出 `getData.php?...&work=T0001` 下载地址，
+     * 该接口现在会返回 HTTP 200 + 零字节文件（下载器随后报 Unexpected empty File）。
+     * CBETA 搜索 feed 已改用新的静态 EPUB 端点，因此把旧地址映射过去。
+     */
+    private fun normalizeCbetaDownloadHref(href: String): String {
+        val decoded = href.replace("&amp;", "&")
+        val uri = runCatching { java.net.URI(decoded) }.getOrNull() ?: return decoded
+        if (!uri.host.equals("cbetaonline.dila.edu.tw", ignoreCase = true) ||
+            !uri.path.equals("/getData.php", ignoreCase = true)
+        ) return decoded
+        val query = uri.rawQuery ?: return decoded
+        val params = query.split('&').mapNotNull { part ->
+            val separator = part.indexOf('=')
+            if (separator <= 0) return@mapNotNull null
+            val key = java.net.URLDecoder.decode(part.substring(0, separator), "UTF-8")
+            val value = java.net.URLDecoder.decode(part.substring(separator + 1), "UTF-8")
+            key to value
+        }.toMap()
+        val work = params["work"] ?: return decoded
+        if (params["type"] != "ebooks_export" ||
+            !params["export_type"].equals("epub", ignoreCase = true) ||
+            !work.matches(CBETA_WORK_ID)
+        ) return decoded
+        val normalizedWork = work.uppercase()
+        val canon = normalizedWork.first()
+        return "https://cbdata.dila.edu.tw/stable/download/epub/$canon/$normalizedWork.epub"
+    }
+
+    private val CBETA_WORK_ID = Regex("[A-Za-z][A-Za-z0-9]*")
 
     /** 把搜索模板里的 {searchTerms} 替换为给定词（调用方负责简繁转换与编码）。 */
     fun buildSearchUrl(template: String, term: String): String =
