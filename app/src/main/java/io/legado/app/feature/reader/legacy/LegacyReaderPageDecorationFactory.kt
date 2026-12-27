@@ -18,6 +18,7 @@ import io.legado.app.feature.reader.core.model.ReaderTipValueContext
 import io.legado.app.feature.reader.core.model.ReaderTipValueFormatter
 import io.legado.app.feature.reader.core.model.ReaderTipValueType
 import io.legado.app.feature.reader.core.model.ReaderTipVisual
+import io.legado.app.feature.reader.core.model.readerProgressText
 import io.legado.app.feature.reader.core.model.resolveReaderTipColor
 import io.legado.app.feature.reader.platform.ReaderAndroidPaintFactory
 import io.legado.app.help.config.ReadBookConfig
@@ -28,7 +29,6 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import splitties.init.appCtx
 import java.io.File
-import java.text.DecimalFormat
 import java.util.Date
 
 /** Android settings adapter for the Canvas reader's page header and footer. */
@@ -130,7 +130,14 @@ object LegacyReaderPageDecorationFactory : KoinComponent {
             } else {
                 chapterPageCount.toString()
             },
-            readProgress = readProgress(page.id.chapterIndex, page.id.pageIndex, chapterPageCount),
+            readProgress = readerProgressText(
+                chapterIndex = page.id.chapterIndex,
+                chapterCount = ReadBook.chapterSize,
+                pageIndex = page.id.pageIndex,
+                pageCount = chapterPageCount,
+                wholeBookPageIndex = wholeBook?.currentPage,
+                wholeBookPageCount = wholeBook?.totalPages,
+            ),
             // 对照旧 `PageView.setProgress`/`resolveCustomTemplate`：整书页数文案带本地化前缀，
             // 精确/估算两种格式，无估算时回落到 `whole_book_page_unavailable`（`全文 - / -`）。
             wholeBookPageText = when {
@@ -315,30 +322,6 @@ object LegacyReaderPageDecorationFactory : KoinComponent {
         ReadTipType.tipWholeBookPageAndProgress -> ReaderTipValueType.WHOLE_BOOK_PAGE_AND_PROGRESS
         else -> ReaderTipValueType.NONE
     }
-
-    /**
-     * 阅读进度，逐条对照旧 `TextPage.readProgress`（`TextPage.kt:249-263`）：
-     * `chapterSize == 0` 或"首页且章还没排出页" → `0.0%`；章还没排出页 → 按章计；
-     * 其余按"章 + 页"计，且未真正读完时不允许显示 100%。
-     */
-    private fun readProgress(chapterIndex: Int, pageIndex: Int, pageCount: Int): String {
-        val chapterCount = ReadBook.chapterSize
-        if (chapterCount == 0 || (pageCount == 0 && chapterIndex == 0)) return ZERO_PROGRESS
-        val formatter = DecimalFormat("0.0%")
-        if (pageCount == 0) {
-            return formatter.format((chapterIndex + 1.0f) / chapterCount.toDouble())
-        }
-        var progress = formatter.format(
-            chapterIndex * 1.0f / chapterCount +
-                    1.0f / chapterCount * (pageIndex + 1) / pageCount.toDouble(),
-        )
-        if (progress == "100.0%" && (chapterIndex + 1 != chapterCount || pageIndex + 1 != pageCount)) {
-            progress = "99.9%"
-        }
-        return progress
-    }
-
-    private const val ZERO_PROGRESS = "0.0%"
 
     private fun headerVisible(): Boolean = when (ReadBookConfig.headerMode) {
         1 -> true

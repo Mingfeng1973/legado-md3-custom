@@ -1,5 +1,7 @@
 package io.legado.app.feature.reader.core.model
 
+import java.text.DecimalFormat
+
 enum class ReaderTipValueType {
     NONE,
     CHAPTER_TITLE,
@@ -95,4 +97,44 @@ object ReaderTipValueFormatter {
         else (pageCount - pageIndex - 1).coerceAtLeast(0).toString()
 
     const val UNKNOWN_PAGE_COUNT = "-"
+}
+
+/**
+ * 阅读进度：有整书页数时按整书页码计算，避免把大量前置小章节按“章节数量”摊成 78% 之类的虚高进度。
+ * 没有整书页数时退回旧的“章节序号 + 章内页”算法；未真正到最后一页不显示 100%。
+ */
+internal fun readerProgressText(
+    chapterIndex: Int,
+    chapterCount: Int,
+    pageIndex: Int,
+    pageCount: Int,
+    wholeBookPageIndex: Int? = null,
+    wholeBookPageCount: Int? = null,
+): String {
+    if (chapterCount <= 0) return "0.0%"
+    val formatter = DecimalFormat("0.0%")
+    if (wholeBookPageIndex != null && wholeBookPageCount != null && wholeBookPageCount > 0) {
+        val current = wholeBookPageIndex.coerceIn(1, wholeBookPageCount)
+        var progress = formatter.format(current.toDouble() / wholeBookPageCount)
+        if (progress == "100.0%" &&
+            (chapterIndex + 1 != chapterCount || pageIndex + 1 != pageCount)
+        ) {
+            progress = "99.9%"
+        }
+        return progress
+    }
+    if (pageCount <= 0) {
+        if (chapterIndex == 0) return "0.0%"
+        return formatter.format((chapterIndex + 1.0) / chapterCount)
+    }
+    var progress = formatter.format(
+        chapterIndex.toDouble() / chapterCount +
+            (pageIndex + 1.0) / (chapterCount * pageCount.toDouble()),
+    )
+    if (progress == "100.0%" &&
+        (chapterIndex + 1 != chapterCount || pageIndex + 1 != pageCount)
+    ) {
+        progress = "99.9%"
+    }
+    return progress
 }

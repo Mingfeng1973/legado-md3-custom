@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -101,12 +102,11 @@ private const val PAGE_ASPECT_BATCH_SIZE = 16
 private const val MIN_BASE_CACHE_BUDGET_BYTES = 32L * 1024 * 1024
 private const val MAX_BASE_CACHE_BUDGET_BYTES = 80L * 1024 * 1024
 // Geometry shared with the reader's annotation FAB (AnnotationDrawer): it is 32dp
-// square at end=12dp, bottom=44dp, and moves to bottom=320dp when its panel opens.
+// square at end=12dp, bottom=44dp, and moves just above its panel when it opens.
 // The PDF lock button matches that size and sits 8dp above it on the same axis.
 private val HorizontalLockButtonSize = 32.dp
 private val HorizontalLockButtonEnd = 12.dp
 private val HorizontalLockButtonBottom = 84.dp
-private val HorizontalLockButtonBottomExpanded = 360.dp
 
 /**
  * 连续 PDF 阅读宿主。
@@ -133,6 +133,7 @@ fun PdfContinuousReaderSurface(
     autoPageActive: Boolean = false,
     autoPagePaused: Boolean = false,
     annotationPanelExpanded: Boolean = false,
+    annotationPanelHeight: Dp = 300.dp,
     autoReadSpeedSeconds: Int = 60,
     onAutoPageStop: () -> Unit = {},
     canAutoPageTurn: () -> Boolean = { true },
@@ -199,10 +200,10 @@ fun PdfContinuousReaderSurface(
     // locked, and unlocking restores ordinary panning.
     var horizontalPanLocked by rememberSaveable(book.bookUrl) { mutableStateOf(false) }
     // The lock button is anchored relative to the annotation FAB rather than to the
-    // content padding: when the annotation panel is open, the FAB moves to bottom=320dp
-    // and this button moves with it so the panel cannot cover it.
+    // content padding: when the annotation panel is open, the FAB moves just above
+    // its panel and this button moves with it so the panel cannot cover it.
     val lockButtonBottomDp = if (annotationPanelExpanded) {
-        HorizontalLockButtonBottomExpanded
+        annotationPanelHeight + 60.dp
     } else {
         HorizontalLockButtonBottom
     }

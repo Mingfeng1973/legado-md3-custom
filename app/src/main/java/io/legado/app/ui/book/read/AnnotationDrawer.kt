@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.R
@@ -81,6 +82,7 @@ fun AnnotationDrawer(
     mainChapterIndex: Int,
     showPanel: Boolean,
     onShowPanelChange: (Boolean) -> Unit,
+    panelHeight: Dp = 300.dp,
 ) {
     val isNight = ReadStyleResolver.isNightTheme()
     // 从持久化设置读色（未设置时回退菜单配色）；切换日/夜主题时重新读取
@@ -118,11 +120,13 @@ fun AnnotationDrawer(
                 onSearchTargetConsumed = { searchTarget = -1 },
                 onLoadChapter = onLoadChapter,
                 mainChapterIndex = mainChapterIndex,
+                panelHeight = panelHeight,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
         AnnotationFab(
             expanded = showPanel,
+            panelHeight = panelHeight,
             colorInt = fabColorInt,
             onClick = { onShowPanelChange(!showPanel) },
             modifier = Modifier.align(Alignment.BottomEnd),
@@ -243,6 +247,7 @@ fun AnnotationDrawer(
 @Composable
 private fun AnnotationFab(
     expanded: Boolean,
+    panelHeight: Dp,
     colorInt: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -252,7 +257,7 @@ private fun AnnotationFab(
     val fabBorder = if (fabColor.luminance() > 0.5f) Color.Black.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.8f)
     Box(
         modifier = modifier
-            .padding(end = 12.dp, bottom = if (expanded) 320.dp else 44.dp)
+            .padding(end = 12.dp, bottom = if (expanded) panelHeight + 20.dp else 44.dp)
             .size(32.dp)
             .clip(CircleShape)
             .background(fabColor)
@@ -287,6 +292,7 @@ private fun AnnotationPanel(
     onSearchTargetConsumed: () -> Unit,
     onLoadChapter: suspend (Int) -> Pair<String, String>,
     mainChapterIndex: Int,
+    panelHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -373,7 +379,7 @@ private fun AnnotationPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(300.dp)
+            .height(panelHeight)
             .background(panelColor)
             .padding(horizontal = sidePadding),
     ) {

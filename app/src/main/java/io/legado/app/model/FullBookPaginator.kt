@@ -72,6 +72,10 @@ object FullBookPaginator {
         customTipValue = ReadTipType.tipCustom,
         wholeBookPageTipValue = ReadTipType.tipWholeBookPage,
         wholeBookPageAndProgressTipValue = ReadTipType.tipWholeBookPageAndProgress,
+        additionalWholeBookTipValues = setOf(
+            ReadTipType.tipTotalProgress,
+            ReadTipType.tipPageAndTotal,
+        ),
     )
 }
 
@@ -85,12 +89,16 @@ internal fun hasActiveFullBookPageTip(
     customTipValue: Int,
     wholeBookPageTipValue: Int,
     wholeBookPageAndProgressTipValue: Int,
+    additionalWholeBookTipValues: Set<Int> = emptySet(),
 ): Boolean = selections.any { selection ->
-    when (selection.value) {
-        wholeBookPageTipValue, wholeBookPageAndProgressTipValue -> true
-        customTipValue -> CustomTipPlaceholder.extractPlaceholders(selection.customTemplate).any {
+    when {
+        selection.value in additionalWholeBookTipValues -> true
+        selection.value == wholeBookPageTipValue ||
+            selection.value == wholeBookPageAndProgressTipValue -> true
+        selection.value == customTipValue -> CustomTipPlaceholder.extractPlaceholders(selection.customTemplate).any {
             it == CustomTipPlaceholder.FULL_PAGE_INDEX.key ||
-                it == CustomTipPlaceholder.FULL_PAGE_SIZE.key
+                it == CustomTipPlaceholder.FULL_PAGE_SIZE.key ||
+                it == CustomTipPlaceholder.READ_PROGRESS.key
         }
         else -> false
     }

@@ -234,6 +234,9 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
 
     private var currentActiveSession: ReadRecordSession? = null
 
+    private val wholeBookUiRefreshLock = Any()
+    private var wholeBookUiRefreshGeneration = -1L
+
     private val wholeBookPageCoordinator = WholeBookPageCoordinator(
         scope = this,
         calibrationStore = LocalPageEstimateCalibrationStore,
@@ -242,10 +245,33 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             LocalPageEstimateMetrics.record(metric)
             AppLog.putDebug("PageEstimate $metric")
         },
+        onStateChanged = { onWholeBookPageStateChanged() },
     )
     //占位
     private var currentReadLength: Long = 10L
     private const val AUTO_SAVE_INTERVAL = 120 * 1000L
+
+    /**
+     * 普通页脚现在也用整书页位置算进度。整书页估算在后台完成，
+     * 完成后重发一次当前页窗口，刷新已经烘进 decoration 的页码/百分比。
+     */
+    private fun onWholeBookPageStateChanged() {
+        ioScope.launch {
+            val generation = wholeBookPageCoordinator.generation
+            if (generation <= 0L) return@launch
+            val shouldRefresh = synchronized(wholeBookUiRefreshLock) {
+                if (wholeBookUiRefreshGeneration == generation) {
+                    false
+                } else {
+                    wholeBookUiRefreshGeneration = generation
+                    true
+                }
+            }
+            if (shouldRefresh && wholeBookPageCoordinator.awaitInitialized(generation)) {
+                renderCallBack?.upContent(resetPageOffset = false)
+            }
+        }
+    }
 
     private const val MIN_READ_DURATION = 10 * 1000L
 

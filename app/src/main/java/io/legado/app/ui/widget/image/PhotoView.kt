@@ -27,6 +27,7 @@ import io.legado.app.ui.widget.image.photo.OnRotateListener
 import io.legado.app.ui.widget.image.photo.RotateGestureDetector
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @Suppress("UNUSED_PARAMETER", "unused", "MemberVisibilityCanBePrivate", "PropertyName")
 class PhotoView @JvmOverloads constructor(
@@ -1373,13 +1374,14 @@ class PhotoView @JvmOverloads constructor(
 }
 
 /**
- * 图片预览双击的两级目标：未到半倍时先放大到最大倍数的一半，再到最大倍数，最后回到 1x。
+ * 图片预览双击的两级目标：先放大到 1x 与最大倍数的几何中点，再到最大倍数，最后回到 1x。
+ * 两次放大的倍率因此相同（sqrt(max)），不会出现第一次猛放大、第二次几乎不动。
  */
 internal fun photoDoubleTapTargetScale(currentScale: Float, maxScale: Float): Float {
-    if (maxScale <= 0f) return 1f
-    val halfScale = maxScale / 2f
+    if (maxScale <= 1f) return 1f
+    val midpointScale = sqrt(maxScale)
     return when {
-        currentScale < halfScale - 0.05f -> halfScale
+        currentScale < midpointScale - 0.05f -> midpointScale
         currentScale < maxScale - 0.05f -> maxScale
         else -> 1f
     }
