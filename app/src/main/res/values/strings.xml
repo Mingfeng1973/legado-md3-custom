@@ -2644,6 +2644,7 @@
 
     <!-- Eye Protection -->
     <string name="eye_protection">Eye Protection</string>
+    <string name="toggle_screen_orientation">Rotate Screen</string>
     <string name="eye_protection_enabled">Enable Eye Protection</string>
     <string name="eye_protection_enabled_summary">Reduce blue light via warm color tint</string>
     <string name="eye_protection_intensity">Eye protection intensity</string>
