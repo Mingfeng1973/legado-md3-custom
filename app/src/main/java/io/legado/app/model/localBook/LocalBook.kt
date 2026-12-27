@@ -34,10 +34,12 @@ import io.legado.app.help.book.getArchiveUri
 import io.legado.app.help.book.getLocalUri
 import io.legado.app.help.book.getRemoteUrl
 import io.legado.app.help.book.isArchive
+import io.legado.app.help.book.isDocx
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isLocalManga
 import io.legado.app.help.book.isMarkdown
 import io.legado.app.help.book.isMobi
+import io.legado.app.help.book.isDoc
 import io.legado.app.help.book.isPdf
 import io.legado.app.help.book.isUmd
 import io.legado.app.help.book.removeLocalUriCache
@@ -170,6 +172,14 @@ object LocalBook {
                 MarkdownFile.getChapterList(book)
             }
 
+            book.isDocx -> {
+                DocxFile.getChapterList(book)
+            }
+
+            book.isDoc -> {
+                DocFile.getChapterList(book)
+            }
+
             else -> {
                 TextFile.getChapterList(book)
             }
@@ -227,6 +237,14 @@ object LocalBook {
                     MarkdownFile.getContent(book, chapter)
                 }
 
+                book.isDocx -> {
+                    DocxFile.getContent(book, chapter)
+                }
+
+                book.isDoc -> {
+                    DocFile.getContent(book, chapter)
+                }
+
                 else -> {
                     TextFile.getContent(book, chapter)
                 }
@@ -262,6 +280,8 @@ object LocalBook {
             book.isEpub -> EpubFile.getPresentation(book, chapter)
             book.isMobi -> MobiFile.getPresentation(book, chapter)
             book.isMarkdown -> MarkdownFile.getPresentation(book, chapter)
+            book.isDocx -> DocxFile.getPresentation(book, chapter)
+            book.isDoc -> DocFile.getPresentation(book, chapter)
             else -> null
         }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -465,6 +485,8 @@ object LocalBook {
             book.isUmd -> UmdFile.upBookInfo(book)
             book.isPdf -> PdfFile.upBookInfo(book)
             book.isMobi -> MobiFile.upBookInfo(book)
+            book.isDocx -> DocxFile.upBookInfo(book)
+            book.isDoc -> DocFile.upBookInfo(book)
         }
     }
 

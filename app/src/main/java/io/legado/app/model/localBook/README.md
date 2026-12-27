@@ -8,3 +8,4 @@
 * EpubFile.kt 解析epub
 * PdfFile.kt 解析pdf 纯图片形式
 * UmdFile.kt 解析umd
+* DocFile.kt 解析 Word 97-2003 .doc（纯 Kotlin 解析层见 doc/）

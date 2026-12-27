@@ -26,6 +26,8 @@ import io.legado.app.domain.model.TextProcessAnchor
 import io.legado.app.domain.usecase.CacheBookChaptersUseCase
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
+import io.legado.app.help.book.isDocx
+import io.legado.app.help.book.isDoc
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isMarkdown
@@ -815,6 +817,14 @@ class TocViewModel(
             }
             if (book.isMarkdown) {
                 BookHelp.clearCache(book)
+            }
+            if (book.isDocx) {
+                BookHelp.clearCache(book)
+                io.legado.app.model.localBook.DocxFile.clear()
+            }
+            if (book.isDoc) {
+                BookHelp.clearCache(book)
+                io.legado.app.model.localBook.DocFile.clear()
             }
             kotlin.runCatching {
                 LocalBook.getChapterList(book).let {

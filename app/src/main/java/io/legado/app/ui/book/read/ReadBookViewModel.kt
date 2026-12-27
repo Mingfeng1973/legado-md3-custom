@@ -57,6 +57,8 @@ import io.legado.app.feature.reader.core.navigation.ReaderChapterPagePosition
 import io.legado.app.feature.reader.core.navigation.ReaderPageContext
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
+import io.legado.app.help.book.isDocx
+import io.legado.app.help.book.isDoc
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isLocalTxt
@@ -1103,9 +1105,11 @@ class ReadBookViewModel(
             // Menu actions
             is ReadBookIntent.MenuUpdateToc -> {
                 ReadBook.book?.let { book ->
-                    if (book.isEpub || book.isMarkdown) {
+                    if (book.isEpub || book.isMarkdown || book.isDocx || book.isDoc) {
                         io.legado.app.help.book.BookHelp.clearCache(book)
                         if (book.isEpub) io.legado.app.model.localBook.EpubFile.clear()
+                        if (book.isDocx) io.legado.app.model.localBook.DocxFile.clear()
+                        if (book.isDoc) io.legado.app.model.localBook.DocFile.clear()
                     }
                     if (book.isMobi) {
                         io.legado.app.model.localBook.MobiFile.clear()

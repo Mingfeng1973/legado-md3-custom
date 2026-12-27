@@ -332,6 +332,8 @@
                 <data android:mimeType="text/markdown" />
                 <!-- json -->
                 <data android:mimeType="application/json" />
+                <!-- Word 97-2003 -->
+                <data android:mimeType="application/msword" />
                 <!-- EPUB -->
                 <data android:mimeType="application/epub+zip" />
                 <!-- pdf -->
@@ -374,6 +376,14 @@
                 <data android:pathAdvancedPattern=".*\\.[mM][aA][rR][kK][dD][oO][wW][nN]" />
                 <data android:pathPattern=".*\\.markdown" />
                 <data android:pathPattern=".*\\.MARKDOWN" />
+                <!-- DOCX -->
+                <data android:pathAdvancedPattern=".*\\.[dD][oO][cC][xX]" />
+                <data android:pathPattern=".*\\.docx" />
+                <data android:pathPattern=".*\\.DOCX" />
+                <!-- Word 97-2003 -->
+                <data android:pathAdvancedPattern=".*\\.[dD][oO][cC]" />
+                <data android:pathPattern=".*\\.doc" />
+                <data android:pathPattern=".*\\.DOC" />
                 <!-- EPUB -->
                 <data android:pathAdvancedPattern=".*\\.[eE][pP][uU][bB]" />
                 <data android:pathPattern=".*\\.epub" />
