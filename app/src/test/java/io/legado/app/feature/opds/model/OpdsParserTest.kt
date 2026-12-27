@@ -76,6 +76,12 @@ class OpdsParserTest {
                         href='https://cbetaonline.dila.edu.tw/getData.php?type=ebooks_export&amp;export_type=epub&amp;work=X0816'
                         type='application/epub+zip'/>
                 </entry>
+                <entry>
+                    <title>ZW01n0001 志彙 (1卷)</title>
+                    <link rel='https://opds-spec.org/acquisition'
+                        href='https://cbetaonline.dila.edu.tw/getData.php?type=ebooks_export&amp;export_type=epub&amp;work=ZWa001'
+                        type='application/epub+zip'/>
+                </entry>
             </feed>
         """.trimIndent()
 
@@ -88,6 +94,10 @@ class OpdsParserTest {
         assertEquals(
             "https://cbdata.dila.edu.tw/stable/download/epub/X/X0816.epub",
             entries[1].href,
+        )
+        assertEquals(
+            "https://cbdata.dila.edu.tw/stable/download/epub/ZW/ZWa001.epub",
+            entries[2].href,
         )
         assertEquals("application/epub+zip", entries[0].mimeType)
         assertFalse(entries[0].isDirectory)

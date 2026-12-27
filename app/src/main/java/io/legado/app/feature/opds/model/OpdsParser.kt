@@ -192,8 +192,10 @@ object OpdsParser {
             !params["export_type"].equals("epub", ignoreCase = true) ||
             !work.matches(CBETA_WORK_ID)
         ) return decoded
-        val normalizedWork = work.uppercase()
-        val canon = normalizedWork.first()
+        val normalizedWork = work.trim()
+        // 藏经代码可能不止一个字母（如 ZW、GA、LC、TX），不能只取 work 首字母。
+        val canon = normalizedWork.takeWhile { it.isUpperCase() }
+            .ifEmpty { normalizedWork.first().uppercaseChar().toString() }
         return "https://cbdata.dila.edu.tw/stable/download/epub/$canon/$normalizedWork.epub"
     }
 
