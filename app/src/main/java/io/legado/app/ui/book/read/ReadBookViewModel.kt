@@ -1108,8 +1108,6 @@ class ReadBookViewModel(
                     if (book.isEpub || book.isMarkdown || book.isDocx || book.isDoc) {
                         io.legado.app.help.book.BookHelp.clearCache(book)
                         if (book.isEpub) io.legado.app.model.localBook.EpubFile.clear()
-                        if (book.isDocx) io.legado.app.model.localBook.DocxFile.clear()
-                        if (book.isDoc) io.legado.app.model.localBook.DocFile.clear()
                     }
                     if (book.isMobi) {
                         io.legado.app.model.localBook.MobiFile.clear()
