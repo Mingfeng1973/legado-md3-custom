@@ -191,7 +191,9 @@ class ContentProcessor private constructor(
     ): BookContent {
         val indent = paragraphIndent ?: ReadBookConfig.paragraphIndent
         val canonicalInput = content
-        var presentation = if (includePresentation && !includeTitle && settings.adaptSpecialStyle && (book.isEpub || book.isMobi || book.isMarkdown)) {
+        var presentation = if (includePresentation && !includeTitle && settings.adaptSpecialStyle &&
+            (book.isEpub || book.isMobi || book.isMarkdown || book.isDocx || book.isDoc)
+        ) {
             try {
                 if (localPresentationProvider != null) {
                     localPresentationProvider()

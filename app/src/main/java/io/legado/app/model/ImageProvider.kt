@@ -16,10 +16,12 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ChapterCacheTheme
+import io.legado.app.help.book.isDocx
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isMarkdown
 import io.legado.app.help.book.isMobi
 import io.legado.app.help.book.isPdf
+import io.legado.app.model.localBook.DocxFile
 import io.legado.app.model.localBook.EpubFile
 import io.legado.app.model.localBook.MarkdownFile
 import io.legado.app.model.localBook.MarkdownImageSource
@@ -165,6 +167,7 @@ object ImageProvider {
                         }
                     }
                     book.isEpub -> EpubFile.getImage(book, src)
+                    book.isDocx -> DocxFile.getImage(book, src)
                     book.isPdf -> PdfFile.getImage(book, src)
                     book.isMobi -> MobiFile.getImage(book, src)
                     else -> {
@@ -192,7 +195,7 @@ object ImageProvider {
                 .forEach { bitmapLruCache.remove(it) }
             return@withContext true
         }
-        if (book.isEpub || book.isPdf || book.isMobi || book.isMarkdown) {
+        if (book.isEpub || book.isPdf || book.isMobi || book.isMarkdown || book.isDocx) {
             val file = BookHelp.getImage(book, src)
             bitmapLruCache.remove(file.absolutePath)
             file.delete()
