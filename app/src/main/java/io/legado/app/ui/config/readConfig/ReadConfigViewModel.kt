@@ -146,9 +146,6 @@ private fun ReadConfigIntent.toSettingsTransform(): (ReadSettings) -> ReadSettin
     is ReadConfigIntent.NoAnimScrollPageChanged -> { settings -> settings.copy(noAnimScrollPage = value) }
     is ReadConfigIntent.ClickImgWayChanged -> { settings -> settings.copy(clickImgWay = value) }
     is ReadConfigIntent.OptimizeRenderChanged -> { settings -> settings.copy(optimizeRender = value) }
-    is ReadConfigIntent.ShowFlingTuningPanelChanged -> { settings ->
-        settings.copy(showFlingTuningPanel = value)
-    }
     is ReadConfigIntent.FlingNoChapterCrossChanged -> { settings ->
         settings.copy(flingNoChapterCross = value)
     }
@@ -225,7 +222,6 @@ private fun ReadSettings.toUiState(
         noAnimScrollPage = noAnimScrollPage,
         clickImgWay = clickImgWay,
         optimizeRender = optimizeRender,
-        showFlingTuningPanel = showFlingTuningPanel,
         flingNoChapterCross = flingNoChapterCross,
         disableReturnKey = disableReturnKey,
         expandTextMenu = expandTextMenu,

@@ -47,6 +47,7 @@ import io.legado.app.ui.widget.components.importComponents.BaseImportUiState
 import io.legado.app.ui.widget.components.list.ListUiState
 import io.legado.app.ui.widget.components.list.SelectableItem
 import io.legado.app.utils.GSON
+import io.legado.app.utils.ChineseUtils
 import io.legado.app.utils.fromJsonObject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -380,6 +381,7 @@ class TocViewModel(
             book to query
         }
             .flatMapLatest { (book, query) ->
+                val simplifiedKey = ChineseUtils.simplifiedSearchKey(query)
                 bookmarkRepository
                     .flowByBook(book.name, book.author)
                     .map { list ->
@@ -387,7 +389,7 @@ class TocViewModel(
                             .asSequence()
                             .filter {
                                 query.isBlank() ||
-                                        it.content.contains(query, ignoreCase = true)
+                                        ChineseUtils.containsChineseVariant(it.content, query, simplifiedKey)
                             }
                             .map { bookmark ->
                                 TocBookmarkItemUi(
@@ -417,6 +419,7 @@ class TocViewModel(
             book to query
         }
             .flatMapLatest { (book, query) ->
+                val simplifiedKey = ChineseUtils.simplifiedSearchKey(query)
                 // 按「书名+作者」订阅全部章节的标记：换源后跨源笔记仍列出
                 bookMarkingGateway
                     .flowByBook(book.name, book.author)
@@ -442,8 +445,8 @@ class TocViewModel(
                             }
                             .filter {
                                 query.isBlank() ||
-                                        it.text.contains(query, ignoreCase = true) ||
-                                        it.note.contains(query, ignoreCase = true)
+                                        ChineseUtils.containsChineseVariant(it.text, query, simplifiedKey) ||
+                                        ChineseUtils.containsChineseVariant(it.note, query, simplifiedKey)
                             }
                             .toList()
                     }
@@ -667,10 +670,13 @@ class TocViewModel(
     override fun filterData(data: List<TocDomainItem>, key: String): List<TocDomainItem> {
         val collapsed = _collapsedVolumes.value
         val isSearch = key.isNotBlank()
+        val simplifiedKey = ChineseUtils.simplifiedSearchKey(key)
 
         val visibleItems = if (isSearch) data else filterCollapsedToc(data, collapsed)
         return visibleItems.filter {
-            !isSearch || it.displayTitle.contains(key, true) || it.chapter.isVolume
+            !isSearch ||
+                    ChineseUtils.containsChineseVariant(it.displayTitle, key, simplifiedKey) ||
+                    it.chapter.isVolume
         }
     }
 

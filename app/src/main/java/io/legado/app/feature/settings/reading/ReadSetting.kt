@@ -65,7 +65,6 @@ enum class ReadSetting(
     ScrollAnimation("reading.scroll_animation", R.string.no_anim_scroll_page, ReadSettingSection.Other),
     ImageClick("reading.image_click", R.string.click_image_way, ReadSettingSection.Other),
     OptimizeRender("reading.optimize_render", R.string.enable_optimize_render, ReadSettingSection.Other),
-    ShowFlingTuningPanel("reading.show_fling_tuning", R.string.show_fling_tuning_panel, ReadSettingSection.Other),
     FlingNoChapterCross("reading.fling_no_chapter_cross", R.string.fling_no_chapter_cross, ReadSettingSection.Other,
         R.string.fling_no_chapter_cross_summary),
     ClickRegions("reading.click_regions", R.string.click_regional_config, ReadSettingSection.Other,

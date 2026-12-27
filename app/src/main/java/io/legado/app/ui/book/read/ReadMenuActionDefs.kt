@@ -33,9 +33,11 @@ import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.legado.app.R
+import io.legado.app.feature.reader.core.model.FlingTuning
 
 /**
  * 阅读菜单按钮注册表：顶栏、浮动图标行、底栏三处共用的唯一事实来源。
@@ -210,6 +212,11 @@ internal fun readMenuButtonInfos(context: Context): List<ReadMenuButtonInfo> = l
         "toggle_screen_orientation",
         Icons.Default.ScreenRotation,
         context.getString(R.string.toggle_screen_orientation),
+    ),
+    ReadMenuButtonInfo(
+        "toggle_fling_tuning",
+        Icons.Default.Tune,
+        context.getString(R.string.fling_tuning),
     ),
     ReadMenuButtonInfo("addBookmark", Icons.Default.Bookmark, context.getString(R.string.bookmark)),
     ReadMenuButtonInfo(
@@ -437,6 +444,9 @@ internal fun buildReadMenuActionDefs(
             val isLandscape = context.resources.configuration.orientation ==
                     Configuration.ORIENTATION_LANDSCAPE
             onIntent(ReadBookIntent.SetOrientation(toggledScreenOrientationValue(isLandscape)))
+        },
+        def("toggle_fling_tuning") {
+            FlingTuning.togglePanel()
         },
         def("addBookmark") {
             onIntent(ReadBookIntent.AddBookmark)

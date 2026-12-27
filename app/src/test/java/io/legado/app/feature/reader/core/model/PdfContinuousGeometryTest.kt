@@ -429,7 +429,6 @@ class PdfContinuousGeometryTest {
         assertEquals(12000f, FlingTuning.calculate(20000f, 1.8f, 900f, 12000f), 1e-3f)
         // A ceiling lower than the floor is treated as the floor; speeds remain sane.
         assertEquals(900f, FlingTuning.calculate(1000f, 1f, 900f, 500f), 1e-3f)
-        assertTrue(FlingTuning.TEST_PANEL_ENABLED)
     }
 
 }
