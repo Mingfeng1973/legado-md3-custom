@@ -23,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.coroutines.cancellation.CancellationException
@@ -648,7 +649,7 @@ class ReaderChapterBlockMeasurerTest {
         }
     }
 
-    @Test fun spaceDelimitedBodyTextAutoLeftAlignsWhileCjkKeepsJustification() = runBlocking {
+    @Test fun spaceDelimitedBodyTextUsesWordOnlyJustificationWhileCjkKeepsCharacterJustification() = runBlocking {
         val source = ReaderChapterSourceParser.parse(
             0, "",
             listOf(
@@ -662,11 +663,13 @@ class ReaderChapterBlockMeasurerTest {
         val paragraphs = result.blocks.filterIsInstance<ReaderMeasuredBlock.InlineParagraph>()
 
         assertEquals(2, paragraphs.size)
-        assertEquals(ReaderTextAlignment.START, paragraphs[0].alignment)
+        assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[0].alignment)
+        assertTrue(paragraphs[0].wordOnlyJustification)
         assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[1].alignment)
+        assertFalse(paragraphs[1].wordOnlyJustification)
     }
 
-    @Test fun localSemanticHtmlParagraphsEnableWordBoundaryJustification() = runBlocking {
+    @Test fun localSemanticHtmlUsesWordOnlyJustificationForEnglishOnly() = runBlocking {
         val html = "<p>It is a truth universally acknowledged, that a single man in possession of a good fortune.</p>" +
             "<p>中文段落与 English words 混排。</p>"
         val appearance = checkNotNull(ReaderLocalPresentationResolver.resolve(html))
@@ -679,10 +682,10 @@ class ReaderChapterBlockMeasurerTest {
         val paragraphs = result.blocks.filterIsInstance<ReaderMeasuredBlock.InlineParagraph>()
 
         assertEquals(2, paragraphs.size)
-        assertEquals(ReaderTextAlignment.START, paragraphs[0].alignment)
-        assertTrue(paragraphs[0].justifyAtWordBoundaries)
+        assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[0].alignment)
+        assertTrue(paragraphs[0].wordOnlyJustification)
         assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[1].alignment)
-        assertTrue(paragraphs[1].justifyAtWordBoundaries)
+        assertFalse(paragraphs[1].wordOnlyJustification)
     }
 
     @Test fun htmlHeadingAndQuoteKeepTheirOwnIndent() = runBlocking {

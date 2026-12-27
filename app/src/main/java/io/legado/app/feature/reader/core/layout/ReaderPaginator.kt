@@ -167,6 +167,11 @@ sealed interface ReaderMeasuredBlock {
         val decorations: List<ReaderParagraphDecoration> = emptyList(),
         /** HTML/local semantic text expands word spaces rather than every glyph gap when possible. */
         val justifyAtWordBoundaries: Boolean = false,
+        /**
+         * 空格分词正文（英文等）只按词间空格两端对齐；没有词间空格的行走左对齐，
+         * 绝不把行末余量分到字母之间。中文等 CJK 段落不走此分支。
+         */
+        val wordOnlyJustification: Boolean = false,
     ) : ReaderMeasuredBlock
 
     data class BlankLine(
@@ -801,14 +806,21 @@ internal class ReaderPaginationSession(
             } else 0f
             val shouldJustify =
                 paragraph.alignment == ReaderTextAlignment.JUSTIFY &&
-                        lineIndex < starts.lastIndex - 1
+                        lineIndex < starts.lastIndex - 1 &&
+                        (!paragraph.wordOnlyJustification || wordSpaceCount > 0)
             val residualWidth = if (shouldJustify) {
                 (available - naturalWidth).coerceAtLeast(0f)
             } else 0f
-            val wordSpaceExtra = if (
-                paragraph.justifyAtWordBoundaries && wordSpaceCount > 1
-            ) residualWidth / wordSpaceCount else 0f
-            val justifyGap = if (wordSpaceExtra == 0f && stretchableGaps > 0) {
+            val wordSpaceExtra = when {
+                paragraph.wordOnlyJustification && wordSpaceCount > 0 ->
+                    residualWidth / wordSpaceCount
+                paragraph.justifyAtWordBoundaries && wordSpaceCount > 1 ->
+                    residualWidth / wordSpaceCount
+                else -> 0f
+            }
+            val justifyGap = if (!paragraph.wordOnlyJustification &&
+                wordSpaceExtra == 0f && stretchableGaps > 0
+            ) {
                 residualWidth / stretchableGaps
             } else 0f
             var x = columnLeft() + indent + when (paragraph.alignment) {

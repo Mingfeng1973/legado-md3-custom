@@ -520,6 +520,65 @@ class ReaderPaginatorTest {
         }
     }
 
+    @Test
+    fun wordOnlyJustificationUsesASingleWordSpaceWithoutStretchingLetters() {
+        val value = "a b c"
+        val page = ReaderPaginator.paginateBlocks(
+            listOf(ReaderMeasuredBlock.InlineParagraph(
+                items = value.mapIndexed { index, char ->
+                    ReaderMeasuredInlineItem.Text(char.toString(), 5f, style, index)
+                },
+                indentCharacters = 0,
+                alignment = ReaderTextAlignment.JUSTIFY,
+                lineHeightPx = 20f,
+                baselineOffsetPx = 15f,
+                baseTextSizePx = 10f,
+                wordOnlyJustification = true,
+            )),
+            config.copy(viewportWidthPx = 18, viewportHeightPx = 100),
+        ).single()
+
+        val firstLine = page.elements.filterIsInstance<ReaderElement.Text>()
+            .filter { it.bounds.top == 0f }
+        val spaces = firstLine.filter { it.value == " " }
+        val letters = firstLine.filter { it.value != " " }
+        assertTrue(spaces.isNotEmpty())
+        assertTrue(letters.all { it.bounds.width == 5f })
+        assertTrue(spaces.any { it.bounds.width > 5f })
+        firstLine.zipWithNext().forEach { (left, right) ->
+            assertEquals(left.bounds.right, right.bounds.left, 0.001f)
+        }
+    }
+
+    @Test
+    fun wordOnlyJustificationLeavesNoSpaceLinesRaggedInsteadOfStretchingLetters() {
+        val value = "abcdefgh"
+        val page = ReaderPaginator.paginateBlocks(
+            listOf(ReaderMeasuredBlock.InlineParagraph(
+                items = value.mapIndexed { index, char ->
+                    ReaderMeasuredInlineItem.Text(char.toString(), 5f, style, index)
+                },
+                indentCharacters = 0,
+                alignment = ReaderTextAlignment.JUSTIFY,
+                lineHeightPx = 20f,
+                baselineOffsetPx = 15f,
+                baseTextSizePx = 10f,
+                wordOnlyJustification = true,
+            )),
+            config.copy(viewportWidthPx = 25, viewportHeightPx = 100),
+        ).single()
+
+        val elements = page.elements.filterIsInstance<ReaderElement.Text>()
+        assertTrue(elements.map { it.value }.joinToString("").length == value.length)
+        assertTrue(elements.groupBy { it.bounds.top }.size > 1)
+        assertTrue(elements.all { it.bounds.width == 5f })
+        elements.groupBy { it.bounds.top }.values.forEach { line ->
+            line.sortedBy { it.bounds.left }.zipWithNext().forEach { (left, right) ->
+                assertEquals(left.bounds.right, right.bounds.left, 0.001f)
+            }
+        }
+    }
+
     /**
      * 背景图（含九宫格）只是压在字后面的装饰：同一批字加上背景图，落位与断行必须和没加时
      * 逐字一致——分页不许给九宫格在左右留出额外宽度（左边条 + 半个长度偏移），

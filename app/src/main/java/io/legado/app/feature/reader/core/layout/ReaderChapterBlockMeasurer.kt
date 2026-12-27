@@ -281,7 +281,7 @@ class ReaderChapterBlockMeasurer(
             val baseStyle = if (isTitle) style.titleStyle.copy(
                 fontSizePx = style.titleStyle.fontSizePx * titleScale,
             ) else style.bodyStyle
-            val leftAlignSpaceDelimited = !isTitle && shouldLeftAlignSpaceDelimited(items)
+            val spaceDelimitedBody = isSpaceDelimitedBodyText(items)
             val subtitleBounds = if (isTitle && isSubtitle) shaper(baseStyle).fontBounds else null
             val lineHeight = subtitleBounds?.heightPx
                 ?: if (isTitle) style.titleLineHeightPx?.times(titleScale) else style.bodyLineHeightPx
@@ -338,12 +338,10 @@ class ReaderChapterBlockMeasurer(
                     leadingIndentItems = leadingIndentItems,
                     decorations = decorations,
                     justifyAtWordBoundaries = justifyAtWordBoundaries,
+                    wordOnlyJustification = spaceDelimitedBody,
                     // 普通正文的左对齐/两端对齐跟随阅读配置；居中、右对齐和结构块保留书籍排版。
                     // 本地呈现与旧 HTML 都在此决定优先级，不在各自解析器中改写来源属性。
-                    // 英文等空格分词正文若继承到两端对齐会改为左对齐，中文仍按字两端对齐。
-                    alignment = if (leftAlignSpaceDelimited &&
-                        resolvedAlignment == ReaderTextAlignment.JUSTIFY
-                    ) ReaderTextAlignment.START else resolvedAlignment,
+                    alignment = resolvedAlignment,
                     lineHeightPx = lineHeight ?: baseStyle.fontSizePx,
                     baselineOffsetPx = baselineOffset ?: baseStyle.fontSizePx,
                     baseTextSizePx = baseStyle.fontSizePx,
@@ -698,7 +696,6 @@ class ReaderChapterBlockMeasurer(
                             firstLineMarginPx = (hint?.firstMargin ?: 0f) * scale,
                             restLineMarginPx = (hint?.restMargin ?: 0f) * scale,
                             alignmentOverride = hint?.alignment,
-                            justifyAtWordBoundaries = hint != null,
                             decorations = hint?.decorations.orEmpty().map {
                                 it.copy(sizePx = it.sizePx * scale, leadingOffsetPx = it.leadingOffsetPx * scale)
                             })
@@ -860,11 +857,11 @@ private fun ReaderImageDimensions.withWidth(requestedWidthPx: Float?): ReaderIma
 }
 
 /**
- * 由空格分词的正文（英文等）在中文阅读器里若按字符两端对齐，会把单词内部也拉开。
- * 这类段落改用左对齐；Han/Kana/Bopomofo 按字排版，仍保留两端对齐。
+ * 由空格分词的非 CJK 正文（英文等）两端对齐时只能拉词间空格，不能拉字母。
+ * Han/Kana/Bopomofo 按字排版，继续使用原有的按字对齐逻辑。
  * 只看字母与空白，不依赖文档语言元数据，因此 Word/EPUB/纯文本都能用。
  */
-private fun shouldLeftAlignSpaceDelimited(items: List<ReaderChapterInlineSource>): Boolean {
+private fun isSpaceDelimitedBodyText(items: List<ReaderChapterInlineSource>): Boolean {
     var hasWhitespace = false
     var hasLetter = false
     for (item in items) {
