@@ -262,11 +262,15 @@ class ReaderChapterBlockMeasurer(
             alignmentOverride: ReaderTextAlignment? = null,
             decorations: List<ReaderParagraphDecoration> = emptyList(),
             /**
-             * 该段来自旧 `setTypeHtml` 的 HTML 块。它同时决定旧的整行补空格/两端对齐策略
-             * （[ReaderMeasuredBlock.InlineParagraph.justifyAtWordBoundaries]）与旧 HTML 路径
-             * 的图片规则（见 [resolveImageLayout]）。
+             * 该段来自旧 `setTypeHtml` 的 HTML 块。它决定旧 HTML 路径的图片规则
+             * （见 [resolveImageLayout]）与旧版按词间空格两端对齐的默认策略。
              */
             fromHtmlBlock: Boolean = false,
+            /**
+             * 两端对齐时是否只在词间空格上补宽度。中文没有词间空格时仍会回退到按字分配；
+             * 本地 EPUB/Word 的语义 HTML 段落也应为 true，避免英文按字拉开。
+             */
+            justifyAtWordBoundaries: Boolean = fromHtmlBlock,
             castFeed: Boolean = true,
             hideBodyIndent: Boolean = false,
         ) {
@@ -277,6 +281,7 @@ class ReaderChapterBlockMeasurer(
             val baseStyle = if (isTitle) style.titleStyle.copy(
                 fontSizePx = style.titleStyle.fontSizePx * titleScale,
             ) else style.bodyStyle
+            val spaceDelimitedBody = isSpaceDelimitedBodyText(items)
             val subtitleBounds = if (isTitle && isSubtitle) shaper(baseStyle).fontBounds else null
             val lineHeight = subtitleBounds?.heightPx
                 ?: if (isTitle) style.titleLineHeightPx?.times(titleScale) else style.bodyLineHeightPx
@@ -320,6 +325,11 @@ class ReaderChapterBlockMeasurer(
                 val needsIndent = applyBodyIndent && !isTitle &&
                     leadingIndentItems == 0 && !emittedContent
                 val htmlFirstLineMargin = if (emittedContent) restLineMarginPx else firstLineMarginPx
+                val resolvedAlignment = when {
+                    !isTitle && applyBodyIndent && (alignmentOverride == ReaderTextAlignment.START ||
+                        alignmentOverride == ReaderTextAlignment.JUSTIFY) -> style.bodyAlignment
+                    else -> alignmentOverride ?: if (isTitle) style.titleAlignment else style.bodyAlignment
+                }
                 blocks += ReaderMeasuredBlock.InlineParagraph(
                     items = inline.toList(),
                     indentCharacters = if (needsIndent) style.bodyIndentCharacters else 0,
@@ -327,15 +337,11 @@ class ReaderChapterBlockMeasurer(
                     restLineIndentWidthPx = restLineMarginPx,
                     leadingIndentItems = leadingIndentItems,
                     decorations = decorations,
-                    // 旧 HTML 块才有整行补空格、按词间空格两端对齐的行为。
-                    justifyAtWordBoundaries = fromHtmlBlock,
+                    justifyAtWordBoundaries = justifyAtWordBoundaries,
+                    wordOnlyJustification = spaceDelimitedBody,
                     // 普通正文的左对齐/两端对齐跟随阅读配置；居中、右对齐和结构块保留书籍排版。
                     // 本地呈现与旧 HTML 都在此决定优先级，不在各自解析器中改写来源属性。
-                    alignment = when {
-                        !isTitle && applyBodyIndent && (alignmentOverride == ReaderTextAlignment.START ||
-                            alignmentOverride == ReaderTextAlignment.JUSTIFY) -> style.bodyAlignment
-                        else -> alignmentOverride ?: if (isTitle) style.titleAlignment else style.bodyAlignment
-                    },
+                    alignment = resolvedAlignment,
                     lineHeightPx = lineHeight ?: baseStyle.fontSizePx,
                     baselineOffsetPx = baselineOffset ?: baseStyle.fontSizePx,
                     baseTextSizePx = baseStyle.fontSizePx,
@@ -848,6 +854,41 @@ private fun ReaderChapterMeasureStyle.resolveImageLayout(
 private fun ReaderImageDimensions.withWidth(requestedWidthPx: Float?): ReaderImageDimensions {
     val width = requestedWidthPx?.takeIf { it > 0f && widthPx > 0f } ?: return this
     return ReaderImageDimensions(width, heightPx * width / widthPx)
+}
+
+/**
+ * 由空格分词的非 CJK 正文（英文等）两端对齐时只能拉词间空格，不能拉字母。
+ * Han/Kana/Bopomofo 按字排版，继续使用原有的按字对齐逻辑。
+ * 只看字母与空白，不依赖文档语言元数据，因此 Word/EPUB/纯文本都能用。
+ */
+private fun isSpaceDelimitedBodyText(items: List<ReaderChapterInlineSource>): Boolean {
+    var hasWhitespace = false
+    var hasLetter = false
+    for (item in items) {
+        if (item !is ReaderChapterInlineSource.Text) continue
+        val text = item.value
+        var index = 0
+        while (index < text.length) {
+            val codePoint = text.codePointAt(index)
+            if (isCjkGlyphScript(codePoint)) return false
+            if (!hasWhitespace &&
+                (Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint))
+            ) {
+                hasWhitespace = true
+            }
+            if (!hasLetter && Character.isLetter(codePoint)) hasLetter = true
+            index += Character.charCount(codePoint)
+        }
+    }
+    return hasWhitespace && hasLetter
+}
+
+private fun isCjkGlyphScript(codePoint: Int): Boolean = when (Character.UnicodeScript.of(codePoint)) {
+    Character.UnicodeScript.HAN,
+    Character.UnicodeScript.HIRAGANA,
+    Character.UnicodeScript.KATAKANA,
+    Character.UnicodeScript.BOPOMOFO -> true
+    else -> false
 }
 
 private val localImageLength = Regex("([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(em|px|%)?")

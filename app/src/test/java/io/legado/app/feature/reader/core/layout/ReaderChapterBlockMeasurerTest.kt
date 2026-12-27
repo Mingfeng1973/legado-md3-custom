@@ -23,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.coroutines.cancellation.CancellationException
@@ -646,6 +647,45 @@ class ReaderChapterBlockMeasurerTest {
             assertEquals("正文\n", local.semanticContent)
             assertEquals(listOf(0), local.paragraphs.map { it.ordinal })
         }
+    }
+
+    @Test fun spaceDelimitedBodyTextUsesWordOnlyJustificationWhileCjkKeepsCharacterJustification() = runBlocking {
+        val source = ReaderChapterSourceParser.parse(
+            0, "",
+            listOf(
+                "It is a truth universally acknowledged, that a single man in possession of a good fortune must be in want of a wife.",
+                "中文段落仍然保持文字两端对齐，不会被英文规则影响。",
+            ),
+            false, false,
+        )
+        val result = ReaderChapterBlockMeasurer(shaper, shaper, { null })
+            .measure(source, style.copy(bodyIndentCharacters = 0)) as ReaderChapterMeasureResult.Success
+        val paragraphs = result.blocks.filterIsInstance<ReaderMeasuredBlock.InlineParagraph>()
+
+        assertEquals(2, paragraphs.size)
+        assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[0].alignment)
+        assertTrue(paragraphs[0].wordOnlyJustification)
+        assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[1].alignment)
+        assertFalse(paragraphs[1].wordOnlyJustification)
+    }
+
+    @Test fun localSemanticHtmlUsesWordOnlyJustificationForEnglishOnly() = runBlocking {
+        val html = "<p>It is a truth universally acknowledged, that a single man in possession of a good fortune.</p>" +
+            "<p>中文段落与 English words 混排。</p>"
+        val appearance = checkNotNull(ReaderLocalPresentationResolver.resolve(html))
+        val source = ReaderChapterSourceParser.parse(
+            0, "", MixedContentSegments.paragraphs(appearance.content, "", false),
+            false, true, localPresentation = appearance,
+        )
+        val result = ReaderChapterBlockMeasurer(shaper, shaper, { null })
+            .measure(source, style.copy(bodyIndentCharacters = 0)) as ReaderChapterMeasureResult.Success
+        val paragraphs = result.blocks.filterIsInstance<ReaderMeasuredBlock.InlineParagraph>()
+
+        assertEquals(2, paragraphs.size)
+        assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[0].alignment)
+        assertTrue(paragraphs[0].wordOnlyJustification)
+        assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[1].alignment)
+        assertFalse(paragraphs[1].wordOnlyJustification)
     }
 
     @Test fun htmlHeadingAndQuoteKeepTheirOwnIndent() = runBlocking {
