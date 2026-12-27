@@ -3,6 +3,7 @@ package io.legado.app.ui.book.read
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -61,6 +62,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -715,6 +718,7 @@ fun ReadBookRouteScreen(
     val platformCapabilities =
         remember(controller) { AndroidPlatformCapabilities(controller.activity) }
     val displayConfiguration = LocalConfiguration.current
+    val annotationPanelHeight = annotationPanelHeightFor(displayConfiguration)
     val displayCornerRadiusPx =
         remember(displayConfiguration) { platformCapabilities.displayCornerRadiusPx }
     // 控制器自己发起的关闭（菜单里的「退出阅读」等）复用同一条退栈路径。
@@ -799,6 +803,7 @@ fun ReadBookRouteScreen(
                         autoPageActive = state.isAutoPage,
                         autoPagePaused = state.menuVisible,
                         annotationPanelExpanded = annotationPanelExpanded,
+                        annotationPanelHeight = annotationPanelHeight,
                         autoReadSpeedSeconds = readPreferences.autoReadSpeed,
                         onAutoPageStop = controller::stopAutoPage,
                         canAutoPageTurn = {
@@ -992,6 +997,7 @@ fun ReadBookRouteScreen(
                 mainChapterIndex = state.durChapterIndex,
                 showPanel = annotationPanelExpanded,
                 onShowPanelChange = { annotationPanelExpanded = it },
+                panelHeight = annotationPanelHeight,
             )
             ReadBookMenuBar(
                 state = state,
@@ -1364,4 +1370,10 @@ internal fun rememberReadStyleFilePickers(
             else -> error("Unsupported read style file picker: $effect")
         }
     }
+}
+
+/** 竖屏注释窗沿用 300dp；横屏限制为屏高一半，避免盖住大部分正文。 */
+private fun annotationPanelHeightFor(configuration: Configuration): Dp {
+    if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return 300.dp
+    return (configuration.screenHeightDp * 0.5f).dp.coerceIn(160.dp, 260.dp)
 }
