@@ -20,8 +20,8 @@ class ReaderTipValueFormatterTest {
 
     @Test
     fun formatsBuiltInPageTips() {
-        assertEquals("42/100", ReaderTipValueFormatter.format(ReaderTipValueType.PAGE, context))
-        assertEquals("42/100  24.0%", ReaderTipValueFormatter.format(ReaderTipValueType.PAGE_AND_TOTAL, context))
+        assertEquals("2/5", ReaderTipValueFormatter.format(ReaderTipValueType.PAGE, context))
+        assertEquals("2/5  24.0%", ReaderTipValueFormatter.format(ReaderTipValueType.PAGE_AND_TOTAL, context))
         assertEquals("12:34 76%", ReaderTipValueFormatter.format(ReaderTipValueType.TIME_BATTERY, context))
         assertEquals("42/100  24.0%", ReaderTipValueFormatter.format(ReaderTipValueType.WHOLE_BOOK_PAGE_AND_PROGRESS, context))
     }
@@ -59,8 +59,6 @@ class ReaderTipValueFormatterTest {
         val unknown = context.copy(
             pageCountText = ReaderTipValueFormatter.UNKNOWN_PAGE_COUNT,
             pageCount = 1,
-            wholeBookPageIndex = null,
-            wholeBookPageCount = null,
         )
         assertEquals("2/-", ReaderTipValueFormatter.format(ReaderTipValueType.PAGE, unknown))
         assertEquals(

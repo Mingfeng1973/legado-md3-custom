@@ -73,7 +73,6 @@ object FullBookPaginator {
         wholeBookPageTipValue = ReadTipType.tipWholeBookPage,
         wholeBookPageAndProgressTipValue = ReadTipType.tipWholeBookPageAndProgress,
         additionalWholeBookTipValues = setOf(
-            ReadTipType.tipPage,
             ReadTipType.tipTotalProgress,
             ReadTipType.tipPageAndTotal,
         ),

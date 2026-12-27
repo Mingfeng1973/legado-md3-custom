@@ -48,9 +48,9 @@ object ReaderTipValueFormatter {
             ReaderTipValueType.CHAPTER_TITLE -> chapterTitle
             ReaderTipValueType.TIME -> time
             ReaderTipValueType.BATTERY -> "$batteryPercent%"
-            ReaderTipValueType.PAGE -> pageText()
+            ReaderTipValueType.PAGE -> "${pageIndex + 1}/$pageCountText"
             ReaderTipValueType.TOTAL_PROGRESS -> readProgress
-            ReaderTipValueType.PAGE_AND_TOTAL -> "${pageText()}  $readProgress"
+            ReaderTipValueType.PAGE_AND_TOTAL -> "${pageIndex + 1}/$pageCountText  $readProgress"
             ReaderTipValueType.BOOK_NAME -> bookName
             ReaderTipValueType.TIME_BATTERY -> "$time $batteryPercent%"
             ReaderTipValueType.CHAPTER_INDEX_AND_TOTAL -> "${chapterIndex + 1}/$chapterCount"
@@ -58,20 +58,6 @@ object ReaderTipValueFormatter {
             ReaderTipValueType.CUSTOM -> resolveCustom(customTemplate, context)
             ReaderTipValueType.WHOLE_BOOK_PAGE -> wholeBookPage()
             ReaderTipValueType.WHOLE_BOOK_PAGE_AND_PROGRESS -> "${wholeBookPage()}  $readProgress"
-        }
-    }
-
-    /**
-     * 普通页码优先显示整书页码。取不到整书页数（例如在线书尚未估算）时才退回章内页码。
-     * “全文页数”类提示仍走各自带本地化前缀的 [wholeBookPageText] 格式。
-     */
-    private fun ReaderTipValueContext.pageText(): String {
-        val wholeIndex = wholeBookPageIndex
-        val wholeCount = wholeBookPageCount
-        return if (wholeIndex != null && wholeCount != null && wholeCount > 0) {
-            "$wholeIndex/$wholeCount"
-        } else {
-            "${pageIndex + 1}/$pageCountText"
         }
     }
 

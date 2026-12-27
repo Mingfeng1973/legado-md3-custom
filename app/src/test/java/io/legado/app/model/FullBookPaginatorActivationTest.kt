@@ -13,10 +13,14 @@ class FullBookPaginatorActivationTest {
     }
 
     @Test
-    fun `page and progress tips enable whole-book pagination`() {
-        assertTrue(isActive(selection(value = PAGE)))
+    fun `progress tips enable whole-book pagination`() {
         assertTrue(isActive(selection(value = TOTAL_PROGRESS)))
         assertTrue(isActive(selection(value = PAGE_AND_TOTAL)))
+    }
+
+    @Test
+    fun `chapter-only page tip does not enable whole-book pagination`() {
+        assertFalse(isActive(selection(value = PAGE)))
     }
 
     @Test
@@ -44,7 +48,7 @@ class FullBookPaginatorActivationTest {
         customTipValue = CUSTOM_TIP,
         wholeBookPageTipValue = WHOLE_BOOK_PAGE,
         wholeBookPageAndProgressTipValue = WHOLE_BOOK_PAGE_AND_PROGRESS,
-        additionalWholeBookTipValues = setOf(PAGE, TOTAL_PROGRESS, PAGE_AND_TOTAL),
+        additionalWholeBookTipValues = setOf(TOTAL_PROGRESS, PAGE_AND_TOTAL),
     )
 
     private fun selection(
