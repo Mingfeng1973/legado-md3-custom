@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v131
+      VERSION_TAG: v3.26.35-md3-zhcn-v132
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           chmod +x gradlew
           bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreNoR8 -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 167
+          COMMIT_NUMBER: 168
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
@@ -82,7 +82,8 @@ jobs:
           name: "Legado MD3 定制版 ${{ env.VERSION_TAG }}"
           body: |
             Legado MD3 定制版，含简繁通搜、注释对照抽屉、EPUB图片大小写修复、
-            Word（.docx/.doc）本地阅读、英文两端对齐优化、可配置横竖屏切换按钮等改动。
+            Word（.docx/.doc）本地阅读、英文两端对齐优化、可配置横竖屏切换按钮、
+            横屏注释窗尺寸优化、图片双击缩放均衡、页脚整书进度修正等改动。
 
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}
