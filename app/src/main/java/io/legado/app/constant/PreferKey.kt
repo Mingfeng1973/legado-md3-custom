@@ -224,7 +224,6 @@ object PreferKey {
     const val mouseWheelPage = "mouseWheelPage"
     const val recordHeapDump = "recordHeapDump"
     const val optimizeRender = "optimizeRender"
-    const val showFlingTuningPanel = "showFlingTuningPanel"
     const val flingNoChapterCross = "flingNoChapterCross"
     const val updateToVariant = "updateToVariant"
     const val updateEndpoint = "updateEndpoint"

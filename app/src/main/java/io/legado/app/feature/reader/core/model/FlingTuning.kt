@@ -5,13 +5,12 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import io.legado.app.help.config.AppConfigStore
 import splitties.init.appCtx
 
 /**
- * 测试版滑动惯性参数：初速度倍率、最低初速度、最高初速度。
- * PDF 连续画布与电子书滚动共用。面板修改后立即生效并在重启后保留；
- * 确认手感后应把这些值固定为代码默认值并移除调试浮窗。
+ * 滑动惯性参数：初速度倍率、最低初速度、最高初速度。
+ * PDF 连续画布与电子书滚动共用。面板通过阅读按钮区里的“滑动参数”按钮打开/关闭，
+ * 修改后立即生效并在重启后保留。
  */
 object FlingTuning {
     private const val PREFS = "fling_tuning"
@@ -45,9 +44,6 @@ object FlingTuning {
     const val DEFAULT_DECAY = DECAY_SPLINE
     const val DEFAULT_FRICTION = 0.82f
     const val DEFAULT_THRESHOLD = 1f
-    /** 测试期显示阅读页悬浮调参按钮；确认参数后应设回 false 并移除面板。 */
-    const val TEST_PANEL_ENABLED = true
-
     private fun prefs(): SharedPreferences? = runCatching {
         appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }.getOrNull()
@@ -175,14 +171,16 @@ object FlingTuning {
         return (rawSpeed * gain).coerceIn(minSpeed, safeMax)
     }
 
-    /** User setting: show the floating tuning panel in the reader (reads DataStore). */
-    var panelVisible: Boolean
-        get() = runCatching { AppConfigStore.getBoolean(PANEL_KEY) ?: false }.getOrDefault(false)
-        set(value) {
-            runCatching { AppConfigStore.putBoolean(PANEL_KEY, value) }
-        }
+    private val panelVisibleState = mutableStateOf(false)
 
-    private const val PANEL_KEY = io.legado.app.constant.PreferKey.showFlingTuningPanel
+    /** 参数调整面板是否展开；只由阅读按钮区的“滑动参数”按钮控制，不持久化。 */
+    var panelVisible: Boolean
+        get() = panelVisibleState.value
+        set(value) { panelVisibleState.value = value }
+
+    fun togglePanel() {
+        panelVisible = !panelVisible
+    }
 
     fun resetDefaults() {
         values.gain.floatValue = DEFAULT_GAIN

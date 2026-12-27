@@ -34,11 +34,11 @@ class ReadSettingsMappingTest {
     }
 
     @Test
-    fun `gateway 持久化映射覆盖 ReadSettings 全部 128 个字段`() {
+    fun `gateway 持久化映射覆盖 ReadSettings 全部 131 个字段`() {
         val actualKeys = ReadSettings().toGatewayPrefMap().keys
         val expectedKeys = ReadSettings().expectedGatewayPrefMap().keys
 
-        assertEquals(132, actualKeys.size)
+        assertEquals(131, actualKeys.size)
         assertEquals(expectedKeys, actualKeys)
     }
 
@@ -252,7 +252,6 @@ private fun readSettingsMappingSamples(): List<ReadSettings> {
         base.copy(selectionMagnifierZoom = 3.2f),
         base.copy(noAnimScrollPage = true),
         base.copy(optimizeRender = true),
-        base.copy(showFlingTuningPanel = true),
         base.copy(flingNoChapterCross = false),
         base.copy(disableReturnKey = true),
         base.copy(showReadTitleAddition = false),
@@ -310,7 +309,6 @@ private fun ReadSettings.expectedGatewayPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.optimizeRender to optimizeRender,
     PreferKey.annotationTextColor to annotationTextColor,
     PreferKey.annotationTextColorNight to annotationTextColorNight,
-    PreferKey.showFlingTuningPanel to showFlingTuningPanel,
     PreferKey.flingNoChapterCross to flingNoChapterCross,
     PreferKey.disableReturnKey to disableReturnKey,
     PreferKey.expandTextMenu to expandTextMenu,

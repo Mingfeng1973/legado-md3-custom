@@ -545,16 +545,6 @@ fun ReadConfigScreen(
                         )
                     }
 
-                    Setting(ReadSetting.ShowFlingTuningPanel) {
-                        SwitchSettingItem(
-                            title = stringResource(ReadSetting.ShowFlingTuningPanel.titleRes),
-                            checked = settings.showFlingTuningPanel,
-                            onCheckedChange = {
-                                onIntent(ReadConfigIntent.ShowFlingTuningPanelChanged(it))
-                            }
-                        )
-                    }
-
                     Setting(ReadSetting.FlingNoChapterCross) {
                         SwitchSettingItem(
                             title = stringResource(ReadSetting.FlingNoChapterCross.titleRes),

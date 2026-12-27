@@ -57,8 +57,6 @@ data class ReadSettings(
     val noAnimScrollPage: Boolean = false,
     val clickImgWay: String = "2",
     val optimizeRender: Boolean = false,
-    /** 显示滑动参数调试浮窗（测试版）。 */
-    val showFlingTuningPanel: Boolean = false,
     /** 惯性滚动到章末时停在边界，需拖动才跨章（避免切换章落在惯性帧上）。 */
     val flingNoChapterCross: Boolean = true,
     val disableReturnKey: Boolean = false,

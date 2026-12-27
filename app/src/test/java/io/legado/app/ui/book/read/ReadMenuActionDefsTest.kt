@@ -16,4 +16,9 @@ class ReadMenuActionDefsTest {
     fun orientationToggleIsRegisteredInSharedButtonPool() {
         assertTrue("toggle_screen_orientation" in ReadBookButtonIds)
     }
+
+    @Test
+    fun flingTuningButtonIsRegisteredInSharedButtonPool() {
+        assertTrue("toggle_fling_tuning" in ReadBookButtonIds)
+    }
 }

@@ -1946,6 +1946,7 @@
     <string name="export_file_name_template_hint">{name} - {author}</string>
     <string name="eye_protection">護眼模式</string>
     <string name="toggle_screen_orientation">切換橫豎屏</string>
+    <string name="fling_tuning">滑動參數</string>
     <string name="eye_protection_enabled">啟用護眼模式</string>
     <string name="eye_protection_enabled_summary">透過暖色調減少藍光</string>
     <string name="eye_protection_intensity">護眼強度</string>
