@@ -165,7 +165,7 @@ sealed interface ReaderMeasuredBlock {
         val restLineIndentWidthPx: Float = 0f,
         val leadingIndentItems: Int = 0,
         val decorations: List<ReaderParagraphDecoration> = emptyList(),
-        /** Legacy HTML justification expands word spaces when a line contains several of them. */
+        /** HTML/local semantic text expands word spaces rather than every glyph gap when possible. */
         val justifyAtWordBoundaries: Boolean = false,
     ) : ReaderMeasuredBlock
 

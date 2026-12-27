@@ -648,6 +648,43 @@ class ReaderChapterBlockMeasurerTest {
         }
     }
 
+    @Test fun spaceDelimitedBodyTextAutoLeftAlignsWhileCjkKeepsJustification() = runBlocking {
+        val source = ReaderChapterSourceParser.parse(
+            0, "",
+            listOf(
+                "It is a truth universally acknowledged, that a single man in possession of a good fortune must be in want of a wife.",
+                "中文段落仍然保持文字两端对齐，不会被英文规则影响。",
+            ),
+            false, false,
+        )
+        val result = ReaderChapterBlockMeasurer(shaper, shaper, { null })
+            .measure(source, style.copy(bodyIndentCharacters = 0)) as ReaderChapterMeasureResult.Success
+        val paragraphs = result.blocks.filterIsInstance<ReaderMeasuredBlock.InlineParagraph>()
+
+        assertEquals(2, paragraphs.size)
+        assertEquals(ReaderTextAlignment.START, paragraphs[0].alignment)
+        assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[1].alignment)
+    }
+
+    @Test fun localSemanticHtmlParagraphsEnableWordBoundaryJustification() = runBlocking {
+        val html = "<p>It is a truth universally acknowledged, that a single man in possession of a good fortune.</p>" +
+            "<p>中文段落与 English words 混排。</p>"
+        val appearance = checkNotNull(ReaderLocalPresentationResolver.resolve(html))
+        val source = ReaderChapterSourceParser.parse(
+            0, "", MixedContentSegments.paragraphs(appearance.content, "", false),
+            false, true, localPresentation = appearance,
+        )
+        val result = ReaderChapterBlockMeasurer(shaper, shaper, { null })
+            .measure(source, style.copy(bodyIndentCharacters = 0)) as ReaderChapterMeasureResult.Success
+        val paragraphs = result.blocks.filterIsInstance<ReaderMeasuredBlock.InlineParagraph>()
+
+        assertEquals(2, paragraphs.size)
+        assertEquals(ReaderTextAlignment.START, paragraphs[0].alignment)
+        assertTrue(paragraphs[0].justifyAtWordBoundaries)
+        assertEquals(ReaderTextAlignment.JUSTIFY, paragraphs[1].alignment)
+        assertTrue(paragraphs[1].justifyAtWordBoundaries)
+    }
+
     @Test fun htmlHeadingAndQuoteKeepTheirOwnIndent() = runBlocking {
         val source = ReaderChapterSource(
             1, "", listOf(ReaderChapterSourceBlock.Html("x", 0)), 1,
