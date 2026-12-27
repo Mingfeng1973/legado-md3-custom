@@ -557,6 +557,7 @@ internal val ReadBookButtonIds = listOf(
     "read_aloud",
     "eye_protection",
     "setting",
+    "toggle_screen_orientation",
     "addBookmark",
     "theme",
     "prev_chapter",

@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.read
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -204,6 +206,11 @@ internal fun readMenuButtonInfos(context: Context): List<ReadMenuButtonInfo> = l
         context.getString(R.string.read_aloud),
     ),
     ReadMenuButtonInfo("setting", Icons.Default.Settings, context.getString(R.string.setting)),
+    ReadMenuButtonInfo(
+        "toggle_screen_orientation",
+        Icons.Default.ScreenRotation,
+        context.getString(R.string.toggle_screen_orientation),
+    ),
     ReadMenuButtonInfo("addBookmark", Icons.Default.Bookmark, context.getString(R.string.bookmark)),
     ReadMenuButtonInfo(
         "theme",
@@ -426,6 +433,11 @@ internal fun buildReadMenuActionDefs(
         def("setting") {
             onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadStyle))
         },
+        def("toggle_screen_orientation") {
+            val isLandscape = context.resources.configuration.orientation ==
+                    Configuration.ORIENTATION_LANDSCAPE
+            onIntent(ReadBookIntent.SetOrientation(toggledScreenOrientationValue(isLandscape)))
+        },
         def("addBookmark") {
             onIntent(ReadBookIntent.AddBookmark)
         },
@@ -504,6 +516,9 @@ internal fun buildReadMenuActionDefs(
         },
     ).associateBy { it.id }
 }
+
+internal fun toggledScreenOrientationValue(isLandscape: Boolean): String =
+    if (isLandscape) "1" else "2"
 
 /**
  * 解析当前书籍的顶栏按钮：配置顺序 + 适用条件 + [MAX_TITLE_BAR_ACTIONS] 截断。

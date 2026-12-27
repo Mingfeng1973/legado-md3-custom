@@ -2410,6 +2410,7 @@
     <string name="eink_global_mode_title">電紙書模式</string>
     <string name="eink_global_mode_summary">套用電紙書主題並關閉全域動畫</string>
     <string name="eye_protection">護眼模式</string>
+    <string name="toggle_screen_orientation">切換橫豎屏</string>
     <string name="eye_protection_enabled">啟用護眼模式</string>
     <string name="eye_protection_enabled_summary">透過暖色色調減少藍光</string>
     <string name="eye_protection_intensity">護眼強度</string>

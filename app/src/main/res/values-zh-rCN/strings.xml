@@ -2620,6 +2620,7 @@
 
     <!-- 护眼模式 -->
     <string name="eye_protection">护眼模式</string>
+    <string name="toggle_screen_orientation">切换横竖屏</string>
     <string name="eye_protection_enabled">启用护眼模式</string>
     <string name="eye_protection_enabled_summary">使用暖色调降低蓝光</string>
     <string name="eye_protection_intensity">护眼强度</string>
