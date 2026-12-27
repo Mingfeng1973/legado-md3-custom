@@ -545,6 +545,7 @@ class ReaderPaginatorTest {
         assertTrue(spaces.isNotEmpty())
         assertTrue(letters.all { it.bounds.width == 5f })
         assertTrue(spaces.any { it.bounds.width > 5f })
+        assertEquals(18f, letters.last().bounds.right, 0.001f)
         firstLine.zipWithNext().forEach { (left, right) ->
             assertEquals(left.bounds.right, right.bounds.left, 0.001f)
         }

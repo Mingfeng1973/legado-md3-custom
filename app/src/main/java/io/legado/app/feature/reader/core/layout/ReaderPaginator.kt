@@ -790,10 +790,15 @@ internal class ReaderPaginationSession(
             // row and non-justified text. Invisible trailing spaces must not tighten visible letters.
             var visibleItemCount = itemCount
             var visibleWidth = naturalWidth
+            var visibleWordSpaceCount = wordSpaceCount
             while (visibleItemCount > 0 &&
                 ChineseLineBreaker.isWordSpace(clusters[from + visibleItemCount - 1])
             ) {
                 visibleItemCount--
+                val trailing = lineItems[visibleItemCount]
+                if (trailing is ReaderMeasuredInlineItem.Text && trailing.value == " ") {
+                    visibleWordSpaceCount--
+                }
                 visibleWidth -= lineItems[visibleItemCount].widthPx + matchSpacingPx[from + visibleItemCount] +
                         if (visibleItemCount > 0) letterSpacing else 0f
             }
@@ -807,13 +812,14 @@ internal class ReaderPaginationSession(
             val shouldJustify =
                 paragraph.alignment == ReaderTextAlignment.JUSTIFY &&
                         lineIndex < starts.lastIndex - 1 &&
-                        (!paragraph.wordOnlyJustification || wordSpaceCount > 0)
+                        (!paragraph.wordOnlyJustification || visibleWordSpaceCount > 0)
             val residualWidth = if (shouldJustify) {
-                (available - naturalWidth).coerceAtLeast(0f)
+                (available - if (paragraph.wordOnlyJustification) visibleWidth else naturalWidth)
+                    .coerceAtLeast(0f)
             } else 0f
             val wordSpaceExtra = when {
-                paragraph.wordOnlyJustification && wordSpaceCount > 0 ->
-                    residualWidth / wordSpaceCount
+                paragraph.wordOnlyJustification && visibleWordSpaceCount > 0 ->
+                    residualWidth / visibleWordSpaceCount
                 paragraph.justifyAtWordBoundaries && wordSpaceCount > 1 ->
                     residualWidth / wordSpaceCount
                 else -> 0f
@@ -873,9 +879,13 @@ internal class ReaderPaginationSession(
                 val spacingBefore = matchStyle?.matchSpacingBeforePx ?: 0f
                 x += spacingBefore
                 val itemBackground = backgroundOf(from + itemIndex)
+                val expandedWordSpace = if (
+                    item is ReaderMeasuredInlineItem.Text && item.value == " " &&
+                    item.rubyGroupId == 0 &&
+                    (!paragraph.wordOnlyJustification || itemIndex < visibleItemCount)
+                ) wordSpaceExtra else 0f
                 when (item) {
                     is ReaderMeasuredInlineItem.Text -> {
-                        val expandedWordSpace = if (item.value == " " && item.rubyGroupId == 0) wordSpaceExtra else 0f
                         elements += ReaderElement.Text(
                             bounds = ReaderRect(
                                 x, y, x + item.widthPx + expandedWordSpace, y + actualLineHeight,
@@ -984,7 +994,7 @@ internal class ReaderPaginationSession(
                 )
                 x += item.widthPx + letterSpacing +
                         (matchStyle?.matchSpacingAfterPx ?: 0f) +
-                        if (item is ReaderMeasuredInlineItem.Text && item.value == " " && item.rubyGroupId == 0) wordSpaceExtra else 0f
+                        expandedWordSpace
                 if (gapStretches(itemIndex)) {
                     x += justifyGap
                     if (itemIndex < visibleItemCount - 1) x += compressionGap
