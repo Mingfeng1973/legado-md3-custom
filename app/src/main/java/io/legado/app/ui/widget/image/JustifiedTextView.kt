@@ -46,21 +46,30 @@ class JustifiedTextView @JvmOverloads constructor(
     private var lines = listOf<Line>()
     private var totalLines = 0
     private var lastText: String? = null
+    private var lineHeightFactor = 1.3f
 
-    fun setContent(text: String, color: Int, sizePx: Float, typeface: Typeface? = null) {
+    fun setContent(
+        text: String,
+        color: Int,
+        sizePx: Float,
+        typeface: Typeface? = null,
+        lineHeightFactor: Float = 1.3f,
+    ) {
         // 面板其它状态（滑块拖动、配色等）重组时 AndroidView.update 会重复调用这里；
         // 内容/字号/字体没变就不必重新断行与映射。
         if (lastText == text && textColor == color &&
-            fontSizePx == sizePx && curTypeface == typeface
+            fontSizePx == sizePx && curTypeface == typeface &&
+            this.lineHeightFactor == lineHeightFactor
         ) return
         lastText = text
         textColor = color
         fontSizePx = sizePx
         curTypeface = typeface
+        this.lineHeightFactor = lineHeightFactor
         paint.color = color
         paint.textSize = sizePx
         paint.typeface = typeface
-        lineHeightPx = sizePx * 1.3f
+        lineHeightPx = sizePx * lineHeightFactor
         rebuild(text)
     }
 
