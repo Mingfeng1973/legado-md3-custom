@@ -98,6 +98,7 @@ object ReadBookConfig {
     val shareLayout get() = readSettings.shareLayout
     val textFullJustify get() = readSettings.textFullJustify
     val textBottomJustify get() = readSettings.textBottomJustify
+    val verticalText get() = readSettings.verticalText
     val hideStatusBar get() = readSettings.hideStatusBar
     val hideNavigationBar get() = readSettings.hideNavigationBar
     val useZhLayout get() = readSettings.useZhLayout

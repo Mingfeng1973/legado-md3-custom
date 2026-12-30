@@ -457,6 +457,7 @@ fun ReaderCanvasSurface(
     val latestSelectionHapticsEnabled by rememberUpdatedState(selectionHapticsEnabled)
     val latestSelectionEnabled by rememberUpdatedState(selectionEnabled)
     val latestTapActionGrid by rememberUpdatedState(tapActionGrid)
+    val latestVerticalText by rememberUpdatedState(current.isVerticalText)
     val latestTapAction by rememberUpdatedState(onTapAction)
     val latestReaderInteraction by rememberUpdatedState(onReaderInteraction)
     val latestNoAnimationScrollPage by rememberUpdatedState(noAnimationScrollPage)
@@ -2072,11 +2073,17 @@ fun ReaderCanvasSurface(
                                 // must not be reclaimed by a later diagonal direction change.
                                 bookmarkReleased = claim.isReleased
                             }
-                            // 滚动模式斜滑：只看 Y 分量是否过 touchSlop，不跟 X 比大小。
+                            // 滚动模式斜滑：横排看 Y 分量是否过 touchSlop，不跟 X 比大小。
                             // 要求 Y 主导会让 |dx| >= |dy| 的斜滑无人认领（SCROLL 无横向翻页），
                             // 页面滑不动；认领后只用 moveDelta.y 滚，见下面的 scrollDrag 分支。
+                            // 竖排（古书）滚动改为横向滚动：认领看 X 分量，滚动量取 -moveDelta.x
+                            //（古书列从右往左推进，手指右拉 = 前进阅读下一段）。
                             scrollDrag = transitionMode == ReaderTransitionMode.SCROLL &&
-                                    ReaderMainAxisPolicy.isVerticalScroll(total.y, pageTouchSlop)
+                                    if (latestVerticalText) {
+                                        kotlin.math.abs(total.x) >= pageTouchSlop
+                                    } else {
+                                        ReaderMainAxisPolicy.isVerticalScroll(total.y, pageTouchSlop)
+                                    }
                             scrollDragActive = scrollDrag
                             horizontalTurn = !bookmarkDrag && !scrollDrag &&
                                     (if (transitionMode == ReaderTransitionMode.IOS_CURL)
@@ -2175,9 +2182,12 @@ fun ReaderCanvasSurface(
                                 val window = currentPageWindow()
                                 val page = window.current
                                 if (page != null) {
+                                    // 竖排滚动：横向拖动，手指右拉 = 前进（scrollOffset 减小）；
+                                    // 横排滚动仍取纵向移动量。
+                                    val mainDelta = if (latestVerticalText) -moveDelta.x else moveDelta.y
                                     val result = ReaderScrollPolicy.apply(
                                         scrollOffset,
-                                        moveDelta.y,
+                                        mainDelta,
                                         window.previous?.scrollExtentPx ?: 0f,
                                         page.scrollExtentPx,
                                         page.scrollViewportExtentPx(),
@@ -2189,7 +2199,7 @@ fun ReaderCanvasSurface(
                                     )
                                     applyScrollResult(result, window)
                                     if (result.hitBoundary) {
-                                        scrollHitBoundary = if (moveDelta.y > 0f) {
+                                        scrollHitBoundary = if (mainDelta > 0f) {
                                             ReaderTurnDirection.PREVIOUS
                                         } else {
                                             ReaderTurnDirection.NEXT
@@ -2198,7 +2208,7 @@ fun ReaderCanvasSurface(
                                     change.consume()
                                 }
                             } else {
-                                var delta = moveDelta.y
+                                var delta = if (latestVerticalText) -moveDelta.x else moveDelta.y
                                 var guard = 0
                                 while (delta != 0f && guard < 2) {
                                     guard++
@@ -2496,7 +2506,11 @@ fun ReaderCanvasSurface(
                     } else if (scrollHitBoundary == null && !chapterSnapActive) {
                         // 触边界已在拖拽期间把偏移钳住，松手不再启动 fling（也不提示，
                         // 见 [reportScrollBoundary]）。
-                        val rawVelocity = if (released) velocityTracker.calculateVelocity().y else 0f
+                        val releaseVelocity = if (released) velocityTracker.calculateVelocity() else null
+                        // 竖排滚动的主轴速度取横向（手指右拉 = 前进 → 取负对齐 scrollOffset 方向）
+                        val rawVelocity = if (releaseVelocity != null) {
+                            if (latestVerticalText) -releaseVelocity.x else releaseVelocity.y
+                        } else 0f
                         // 长窗口内核松手时只采用当前原始速度：不套测试倍率，不做最小/最大
                         // 限幅，也不因为慢滑就把速度清零，避免松手瞬间手感被硬截断。
                         val velocity = if (longScrollKernelActive()) {
@@ -2660,7 +2674,7 @@ fun ReaderCanvasSurface(
                         // Element actions take precedence over reader tap zones.
                     } else dispatchTapAction(
                         latestTapActionGrid.actionAt(
-                            down.position.x,
+                            if (latestVerticalText) gestureWidth - down.position.x else down.position.x,
                             down.position.y,
                             gestureWidth.toFloat(),
                             gestureHeight.toFloat(),
@@ -3361,7 +3375,7 @@ fun ReaderCanvasSurface(
                         // Element actions take precedence over reader tap zones.
                     } else dispatchTapAction(
                         latestTapActionGrid.actionAt(
-                            down.position.x,
+                            if (latestVerticalText) size.width - down.position.x else down.position.x,
                             down.position.y,
                             size.width.toFloat(),
                             size.height.toFloat(),
@@ -3387,17 +3401,25 @@ fun ReaderCanvasSurface(
                 .drawWithContent {
                     // 跨页当帧 ScrollPageStack 已读取 pending 窗口；裁剪必须读同一个窗口，
                     // 否则相邻页气泡滑入时仍按上一窗的外沿截断。
-                    val contentClip = currentPageWindow().contentClipRect()
-                        ?: return@drawWithContent
-                    // 对照旧 View 的固定 visibleRect：上下只留字形余量，防止邻页/气泡
-                    // 撑开正文边距；左右仍容纳九宫格气泡，避免把两侧边条裁成平口。
-                    clipRect(
-                        left = contentClip.left,
-                        top = contentClip.top,
-                        right = contentClip.right,
-                        bottom = contentClip.bottom,
-                    ) {
-                        this@drawWithContent.drawContent()
+                    val window = currentPageWindow()
+                    if (window.current?.isVerticalText == true) {
+                        // 竖排滚动页的 contentBottomPx 存的是排版空间（真实屏宽）的横向下界，
+                        // 不能当作真实屏幕的纵向裁剪线，否则正文只会显示在屏幕上半部分。
+                        // 竖排滚动由 ReaderNativeBodyView 按横向可见范围过滤元素。
+                        drawContent()
+                    } else {
+                        val contentClip = window.contentClipRect()
+                            ?: return@drawWithContent
+                        // 对照旧 View 的固定 visibleRect：上下只留字形余量，防止邻页/气泡
+                        // 撑开正文边距；左右仍容纳九宫格气泡，避免把两侧边条裁成平口。
+                        clipRect(
+                            left = contentClip.left,
+                            top = contentClip.top,
+                            right = contentClip.right,
+                            bottom = contentClip.bottom,
+                        ) {
+                            this@drawWithContent.drawContent()
+                        }
                     }
                 }) {
                 chapterSwapSnapshotPage?.let { snapshotPage ->
@@ -3415,6 +3437,9 @@ fun ReaderCanvasSurface(
                             cachedImage,
                             loadImage,
                             redrawSignal = redrawSignal,
+                            // 竖排滚动的跨章快照页是横向列带：按滚动偏移 0 的摆放（贴屏幕右侧）
+                            // 整屏高度绘制，不能套用分页页面的 contentClipRect 裁剪。
+                            verticalContinuousScroll = snapshotPage.isVerticalText,
                         )
                     }
                 }
@@ -4316,6 +4341,9 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageCont
     // 滚动模式传入屏幕可见段的页面局部 y 范围，避免每帧遍历/绘制整页元素。
     visibleTopPx: Float = Float.NEGATIVE_INFINITY,
     visibleBottomPx: Float = Float.POSITIVE_INFINITY,
+    // 竖排（古书）滚动：页面沿屏幕横向平移，可见段改按页面局部 x 范围过滤。
+    visibleLeftPx: Float = Float.NEGATIVE_INFINITY,
+    visibleRightPx: Float = Float.POSITIVE_INFINITY,
 ) {
     val native = drawContext.canvas.nativeCanvas
     val visibleDecorationCache = if (selectionPreviewStyle != null && activeSelection != null) {
@@ -4333,6 +4361,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageCont
             .mergeBackgroundBounds()
     } else data.textBackgroundBands
     val hasVisibleRange = visibleTopPx.isFinite() || visibleBottomPx.isFinite()
+    val hasHorizontalVisibleRange = visibleLeftPx.isFinite() || visibleRightPx.isFinite()
     val viewportTextBackgroundBands = if (hasVisibleRange) {
         visibleTextBackgroundBands.filter {
             it.bounds.bottom >= visibleTopPx && it.bounds.top <= visibleBottomPx
@@ -4345,16 +4374,18 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageCont
     } else data.textBackgrounds
     // 对照旧 `TextLine.drawStyledBackgrounds`：先背景色、再背景图，与翻页模式同一顺序。
     if (!forceWhiteBackground) {
-        viewportTextBackgroundBands.forEach { band ->
-            drawBackgroundBand(band, selection.toArgb())
-        }
-        viewportTextBackgrounds.forEach { run ->
-            ReaderTextBackgroundLoader.cached(run.image.source)?.let { bitmap ->
-                drawTextBackground(native, bitmap, run, data.textBackgroundPaint)
+        if (!page.isVerticalText) {
+            viewportTextBackgroundBands.forEach { band ->
+                drawBackgroundBand(band, selection.toArgb())
+            }
+            viewportTextBackgrounds.forEach { run ->
+                ReaderTextBackgroundLoader.cached(run.image.source)?.let { bitmap ->
+                    drawTextBackground(native, bitmap, run, data.textBackgroundPaint)
+                }
             }
         }
         drawSelectionStylePreview(selectionPreviewStyle, previewBounds, beforeText = true)
-        visibleDecorationCache.halfHighlights.forEach { it.draw(native) }
+        if (!page.isVerticalText) visibleDecorationCache.halfHighlights.forEach { it.draw(native) }
     }
     val effectiveBackground = if (forceLightBackground) Color.White else solidBackground
     val foregroundOverrides = if (forceLightBackground) {
@@ -4366,15 +4397,21 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageCont
     // 白底上再把强调色（链接/搜索/朗读）也压到可读的深色
     fun ensureContrastOnWhite(argb: Int): Int =
         if (forceLightBackground && Color(argb).luminance() > 0.5f) 0xFF1F1F1F.toInt() else argb
-    // 搜索命中和样式预览要按元素改颜色，这两段时间退回逐字绘制。
+    // 搜索命中和样式预览要按元素改颜色，这两段时间退回逐字绘制；竖排也逐字竖排绘制。
     val mergedTextRuns =
-        if (previewing || page.searchStart != null) {
+        if (previewing || page.searchStart != null || page.isVerticalText) {
             emptyMap<ReaderElement.Text, ReaderTextDrawRun>()
         } else {
             data.textDrawRuns
         }
     page.elements.forEach { e ->
-        if (hasVisibleRange && (e.bounds.bottom < visibleTopPx || e.bounds.top > visibleBottomPx)) {
+        val outOfVisibleRange = if (page.isVerticalText) {
+            hasHorizontalVisibleRange &&
+                (e.bounds.right < visibleLeftPx || e.bounds.left > visibleRightPx)
+        } else {
+            hasVisibleRange && (e.bounds.bottom < visibleTopPx || e.bounds.top > visibleBottomPx)
+        }
+        if (outOfVisibleRange) {
             return@forEach
         }
         if (elementFilter != null && !elementFilter(e)) return@forEach
@@ -4392,9 +4429,13 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageCont
                 // 链接下划线仍由原生 Paint 绘制。
                 paint.isUnderlineText = (e.style.nativeUnderline && e.style.underline == null) ||
                         e.drawsLinkUnderline
-                native.drawText(e.value, e.bounds.left + e.glyphOffsetX, e.baselinePx, paint)
-                if (e.rubyText != null) {
-                    drawRubyText(native, e, paint, data.mergedRunPaint)
+                if (page.isVerticalText) {
+                    drawVerticalTextElement(native, e, paint)
+                } else {
+                    native.drawText(e.value, e.bounds.left + e.glyphOffsetX, e.baselinePx, paint)
+                    if (e.rubyText != null) {
+                        drawRubyText(native, e, paint, data.mergedRunPaint)
+                    }
                 }
             } else if (run.first === e) {
                 drawMergedTextRun(
@@ -4412,15 +4453,19 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageCont
         }
 
         is ReaderElement.Image -> imageProvider(e)?.let { bitmap ->
-            ReaderImageDrawLayout.forElement(e, bitmap.width, bitmap.height)?.let { layout ->
-                drawImage(
-                    image = bitmap.asImageBitmap(),
-                    dstOffset = IntOffset(layout.leftPx.roundToInt(), layout.topPx.roundToInt()),
-                    dstSize = IntSize(
-                        layout.widthPx.roundToInt().coerceAtLeast(1),
-                        layout.heightPx.roundToInt().coerceAtLeast(1),
-                    ),
-                )
+            if (page.isVerticalText) {
+                drawVerticalPageImage(e, bitmap)
+            } else {
+                ReaderImageDrawLayout.forElement(e, bitmap.width, bitmap.height)?.let { layout ->
+                    drawImage(
+                        image = bitmap.asImageBitmap(),
+                        dstOffset = IntOffset(layout.leftPx.roundToInt(), layout.topPx.roundToInt()),
+                        dstSize = IntSize(
+                            layout.widthPx.roundToInt().coerceAtLeast(1),
+                            layout.heightPx.roundToInt().coerceAtLeast(1),
+                        ),
+                    )
+                }
             }
         } ?: drawRect(Color.Gray.copy(alpha = .18f), Offset(e.bounds.left, e.bounds.top), Size(e.bounds.width, e.bounds.height))
         is ReaderElement.Review -> if (e.count > 0) drawReview(native, e, data.paints.values.firstOrNull()?.color ?: android.graphics.Color.GRAY)
@@ -4454,7 +4499,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageCont
         drawRect(legacySelectionFill, Offset(rect.left, rect.top), Size(rect.width, rect.height))
     }
     if (!forceWhiteBackground) {
-        page.dynamicEmphasisUnderlineRuns().forEach { run ->
+        if (!page.isVerticalText) page.dynamicEmphasisUnderlineRuns().forEach { run ->
             drawLine(
                 color = Color(run.style.colorArgb),
                 start = Offset(run.startPx, run.yPx),
@@ -4462,10 +4507,38 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageCont
                 strokeWidth = run.style.widthPx,
             )
         }
-        visibleDecorationCache.contentRules.forEach { it.draw(native) }
-        visibleDecorationCache.styledUnderlines.forEach { it.draw(native) }
+        if (!page.isVerticalText) {
+            visibleDecorationCache.contentRules.forEach { it.draw(native) }
+            visibleDecorationCache.styledUnderlines.forEach { it.draw(native) }
+        }
         drawSelectionStylePreview(selectionPreviewStyle, previewBounds, beforeText = false)
-        visibleDecorationCache.overlayRules.forEach { it.draw(native) }
+        if (!page.isVerticalText) visibleDecorationCache.overlayRules.forEach { it.draw(native) }
+    }
+}
+
+/**
+ * 竖排（古书）页内的图片：转置后的 bounds 是竖向长方形（宽=行高，高=图宽）。
+ * 按顺时针 90° 旋转绘制（字头朝右），等比适配进 bounds。
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawVerticalPageImage(
+    element: ReaderElement.Image,
+    bitmap: Bitmap,
+) {
+    val bounds = element.bounds
+    if (bounds.width <= 0f || bounds.height <= 0f) return
+    val centerX = (bounds.left + bounds.right) / 2f
+    val centerY = (bounds.top + bounds.bottom) / 2f
+    val rotatedWidth = bounds.height
+    val rotatedHeight = bounds.width
+    val scale = minOf(rotatedWidth / bitmap.width, rotatedHeight / bitmap.height)
+    val w = bitmap.width * scale
+    val h = bitmap.height * scale
+    withTransform({ rotate(90f, Offset(centerX, centerY)) }) {
+        drawImage(
+            image = bitmap.asImageBitmap(),
+            dstOffset = IntOffset((centerX - w / 2f).roundToInt(), (centerY - h / 2f).roundToInt()),
+            dstSize = IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)),
+        )
     }
 }
 
@@ -5025,6 +5098,8 @@ private fun ReaderPageCanvas(
     drawBackground: Boolean = true,
     drawDecoration: Boolean = true,
     redrawSignal: State<Long>,
+    /** 竖排滚动页快照：整页为横向列带，按 scrollOffset=0 的横向摆放整屏绘制。 */
+    verticalContinuousScroll: Boolean = false,
 ) {
     val isolatedBackgroundImage = remember(backgroundImage) { backgroundImage?.isolatedCopy() }
     // 角色胶囊只跟主题（深浅模式切换），绝不跟正文/高亮样式取色
@@ -5038,7 +5113,9 @@ private fun ReaderPageCanvas(
             .associateWith(ReaderAndroidPaintFactory::create)
     }
     // 建页时按真实字体核对整段 advance；命中、朗读状态变化不重复测量。
-    val textDrawRuns = remember(page.elements, paints) { buildMergedTextRuns(page.elements, paints) }
+    val textDrawRuns = remember(page.elements, paints, page.isVerticalText) {
+        if (page.isVerticalText) emptyMap() else buildMergedTextRuns(page.elements, paints)
+    }
     // 整段绘制时临时承载字距的画笔，避免改动 [paints] 里共用的画笔。
     val mergedRunPaint = remember { Paint() }
     val solidBackground = solidPageBackground(background, backgroundImage, backgroundImageAlpha)
@@ -5068,7 +5145,9 @@ private fun ReaderPageCanvas(
             }
         }
     }
-    val textBackgrounds = remember(page.elements) { page.textBackgroundRuns() }
+    val textBackgrounds = remember(page.elements, page.isVerticalText) {
+        if (page.isVerticalText) emptyList() else page.textBackgroundRuns()
+    }
     val textBackgroundPaint = remember {
         // 背景图不许开抗锯齿：九宫格相邻两格各画一条半覆盖的边会合成出一条透底的切割线。
         Paint(Paint.FILTER_BITMAP_FLAG)
@@ -5148,31 +5227,40 @@ private fun ReaderPageCanvas(
         // ContentTextView 之外）。但九宫格左右外扩与放大后的背景图天生超出内容框，裁剪框必须
         // 并上它们实际画出来的矩形，否则气泡会被页边距上下左右切成几截。
         // 与 Image/Selection 的绘制共用同一个 native canvas，故用原生 save/clipRect 即可。
-        val contentClip = page.contentClipRect(textBackgrounds)
         val contentClipSave = native.save()
-        native.clipRect(
-            contentClip.left,
-            contentClip.top,
-            contentClip.right,
-            contentClip.bottom,
-        )
+        if (verticalContinuousScroll) {
+            // 竖排滚动：页宽是横向列带总长，视口显示的是最右一屏（scrollOffset=0 时
+            // 摆放公式为 left = 视口宽 - 页宽）。分页用的 contentBottomPx 在这里是
+            // 横向滚动视口长度，不能当纵向裁剪线，否则快照只出现上半屏文字。
+            native.translate(size.width - page.widthPx.toFloat(), 0f)
+        } else {
+            val contentClip = page.contentClipRect(textBackgrounds)
+            native.clipRect(
+                contentClip.left,
+                contentClip.top,
+                contentClip.right,
+                contentClip.bottom,
+            )
+        }
         // 对照旧 `TextLine.drawStyledBackgrounds`：先背景色、再背景图。色块是按行盒画的直边
         // 矩形，画在九宫格上面就会把气泡切出一截直边（旧版还直接不给带图的列铺色）。
-        textBackgroundBands.forEach { band ->
-            drawBackgroundBand(band, selection.toArgb())
-        }
-        // 快照读放在绘制期：异步补解完成后只重绘，不重组整页正文。
-        textBackgroundRevision
-        textBackgrounds.forEach { run ->
-            ReaderTextBackgroundLoader.cached(run.image.source)?.let { bitmap ->
-                drawTextBackground(native, bitmap, run, textBackgroundPaint)
+        if (!page.isVerticalText) {
+            textBackgroundBands.forEach { band ->
+                drawBackgroundBand(band, selection.toArgb())
+            }
+            // 快照读放在绘制期：异步补解完成后只重绘，不重组整页正文。
+            textBackgroundRevision
+            textBackgrounds.forEach { run ->
+                ReaderTextBackgroundLoader.cached(run.image.source)?.let { bitmap ->
+                    drawTextBackground(native, bitmap, run, textBackgroundPaint)
+                }
             }
         }
         drawSelectionStylePreview(selectionPreviewStyle, previewBounds, beforeText = true)
-        decorationDrawCache.halfHighlights.forEach { it.draw(native) }
-        // 搜索命中和样式预览要按元素改颜色，这两段时间退回逐字绘制。
+        if (!page.isVerticalText) decorationDrawCache.halfHighlights.forEach { it.draw(native) }
+        // 搜索命中和样式预览要按元素改颜色，这两段时间退回逐字绘制；竖排也逐字竖排绘制。
         val mergedTextRuns =
-            if (previewing || page.searchStart != null) {
+            if (previewing || page.searchStart != null || page.isVerticalText) {
                 emptyMap<ReaderElement.Text, ReaderTextDrawRun>()
             } else {
                 textDrawRuns
@@ -5190,9 +5278,13 @@ private fun ReaderPageCanvas(
                     // 链接下划线仍按旧版优先（`TextHtmlColumn.draw` 的 isUnderlineText）。
                     paint.isUnderlineText = (e.style.nativeUnderline && e.style.underline == null) ||
                             e.drawsLinkUnderline
-                    native.drawText(e.value, e.bounds.left + e.glyphOffsetX, e.baselinePx, paint)
-                    if (e.rubyText != null) {
-                        drawRubyText(native, e, paint, mergedRunPaint)
+                    if (page.isVerticalText) {
+                        drawVerticalTextElement(native, e, paint)
+                    } else {
+                        native.drawText(e.value, e.bounds.left + e.glyphOffsetX, e.baselinePx, paint)
+                        if (e.rubyText != null) {
+                            drawRubyText(native, e, paint, mergedRunPaint)
+                        }
                     }
                 } else if (run.first === e) {
                     drawMergedTextRun(
@@ -5209,15 +5301,19 @@ private fun ReaderPageCanvas(
                 }
             }
             is ReaderElement.Image -> images[e]?.let { bitmap ->
-                ReaderImageDrawLayout.forElement(e, bitmap.width, bitmap.height)?.let { layout ->
-                    drawImage(
-                        image = bitmap.asImageBitmap(),
-                        dstOffset = IntOffset(layout.leftPx.roundToInt(), layout.topPx.roundToInt()),
-                        dstSize = IntSize(
-                            layout.widthPx.roundToInt().coerceAtLeast(1),
-                            layout.heightPx.roundToInt().coerceAtLeast(1),
-                        ),
-                    )
+                if (page.isVerticalText) {
+                    drawVerticalPageImage(e, bitmap)
+                } else {
+                    ReaderImageDrawLayout.forElement(e, bitmap.width, bitmap.height)?.let { layout ->
+                        drawImage(
+                            image = bitmap.asImageBitmap(),
+                            dstOffset = IntOffset(layout.leftPx.roundToInt(), layout.topPx.roundToInt()),
+                            dstSize = IntSize(
+                                layout.widthPx.roundToInt().coerceAtLeast(1),
+                                layout.heightPx.roundToInt().coerceAtLeast(1),
+                            ),
+                        )
+                    }
                 }
             } ?: drawRect(Color.Gray.copy(alpha = .18f), Offset(e.bounds.left, e.bounds.top), Size(e.bounds.width, e.bounds.height))
             is ReaderElement.Review -> if (e.count > 0) drawReview(native, e, paints.values.firstOrNull()?.color ?: android.graphics.Color.GRAY)
@@ -5254,7 +5350,7 @@ private fun ReaderPageCanvas(
                 Size(rect.width, rect.height)
             )
         }
-        page.dynamicEmphasisUnderlineRuns().forEach { run ->
+        if (!page.isVerticalText) page.dynamicEmphasisUnderlineRuns().forEach { run ->
             drawLine(
                 color = Color(run.style.colorArgb),
                 start = Offset(run.startPx, run.yPx),
@@ -5262,10 +5358,12 @@ private fun ReaderPageCanvas(
                 strokeWidth = run.style.widthPx,
             )
         }
-        decorationDrawCache.contentRules.forEach { it.draw(native) }
-        decorationDrawCache.styledUnderlines.forEach { it.draw(native) }
+        if (!page.isVerticalText) {
+            decorationDrawCache.contentRules.forEach { it.draw(native) }
+            decorationDrawCache.styledUnderlines.forEach { it.draw(native) }
+        }
         drawSelectionStylePreview(selectionPreviewStyle, previewBounds, beforeText = false)
-        decorationDrawCache.overlayRules.forEach { it.draw(native) }
+        if (!page.isVerticalText) decorationDrawCache.overlayRules.forEach { it.draw(native) }
         // 页眉页脚与角标必须画在内容裁剪之外：旧 View 里它们属于 PageView（在 ContentTextView
         // 之外），不受 `visibleRect` 约束；页脚整体位于 `contentBottomPx` 之下、页眉在
         // `contentTopPx` 之上，若留在裁剪里会被整条裁掉。

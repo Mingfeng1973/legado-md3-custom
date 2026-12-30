@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.AlignHorizontalLeft
 import androidx.compose.material.icons.automirrored.filled.AlignHorizontalRight
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Segment
 import androidx.compose.material.icons.filled.AlignHorizontalCenter
 import androidx.compose.material.icons.filled.AspectRatio
@@ -424,6 +425,14 @@ internal fun TypographyBodyTab(
             imageVector = Icons.Default.VerticalAlignBottom,
             onCheckedChange = {
                 onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.TextBottomJustify(it)))
+            },
+        )
+        TinySwitchSettingItem(
+            title = stringResource(R.string.vertical_text_mode),
+            checked = config.verticalText,
+            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+            onCheckedChange = {
+                onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.VerticalText(it)))
             },
         )
 

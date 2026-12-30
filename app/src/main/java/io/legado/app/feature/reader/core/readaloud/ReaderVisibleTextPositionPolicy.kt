@@ -23,6 +23,40 @@ object ReaderVisibleTextPositionPolicy {
         scrollOffsetPx: Float,
     ): ReaderVisibleTextPosition? {
         val current = window.current ?: return null
+        if (current.isVerticalText) {
+            // 竖排滚动：页沿横向平移，可见范围是屏幕 x 轴 [0, 视口宽]；古书阅读顺序从最右列开始。
+            val viewportWidth = (current.contentBottomPx - current.contentTopPx)
+                .coerceAtLeast(1f)
+            return ReaderPageViewportLayout.scroll(window, scrollOffsetPx)
+                .placements
+                .asSequence()
+                .filterNot { it.page.isPlaceholder }
+                .flatMap { placement ->
+                    placement.page.elements.asSequence()
+                        .filterIsInstance<ReaderElement.Text>()
+                        .filterNot { it.emphasized }
+                        .filter { text ->
+                            val left = text.bounds.left + placement.offsetX
+                            val right = text.bounds.right + placement.offsetX
+                            right > 0f && left < viewportWidth
+                        }
+                        .map { text ->
+                            VisibleText(
+                                chapterIndex = placement.page.id.chapterIndex,
+                                chapterPosition = text.chapterPosition,
+                                topPx = -text.bounds.right - placement.offsetX,
+                                leftPx = text.bounds.top,
+                            )
+                        }
+                }
+                .minWithOrNull(
+                    compareBy<VisibleText> { it.topPx }
+                        .thenBy { it.leftPx }
+                        .thenBy { it.chapterIndex }
+                        .thenBy { it.chapterPosition },
+                )
+                ?.let { ReaderVisibleTextPosition(it.chapterIndex, it.chapterPosition) }
+        }
         val viewportTop = current.contentTopPx
         val viewportBottom = current.contentBottomPx
         return ReaderPageViewportLayout.scroll(window, scrollOffsetPx)

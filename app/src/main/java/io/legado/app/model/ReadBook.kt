@@ -2061,15 +2061,28 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
+    /**
+     * 竖排（古书）模式是否生效：用户开启且当前是文字书（PDF / 图片书保持横排）。
+     * 作为「竖排」唯一判定口径，供翻页动画、分页样式与绘制层共用。
+     */
+    fun verticalTextActive(): Boolean {
+        val currentBook = book ?: return false
+        if (currentBook.isPdf || currentBook.isImage) return false
+        return runCatching {
+            readSettingsGateway.currentSettings.verticalText
+        }.getOrDefault(false)
+    }
+
     fun pageAnim(): Int {
         val configured = book?.getPageAnim() ?: ReadBookConfig.pageAnim
         val eInkGlobalMode = runCatching {
             appShellSettingsGateway.currentSettings.eInkGlobalMode
         }.getOrDefault(false)
-        return io.legado.app.constant.PageAnim.resolveEffectivePageAnim(
+        val effective = io.legado.app.constant.PageAnim.resolveEffectivePageAnim(
             configuredPageAnim = configured,
             eInkGlobalMode = eInkGlobalMode,
         )
+        return effective
     }
 
     fun setCharset(charset: String) {

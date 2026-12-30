@@ -1432,6 +1432,7 @@ class ReadBookController(
             append('|').append(resolvedPaginationStyle.isScroll)
             append('|').append(resolvedPaginationStyle.excludeActionImages)
             append('|').append(resolvedPaginationStyle.textBottomJustify)
+            append('|').append(resolvedPaginationStyle.verticalText)
             append('|').append(resolvedPaginationStyle.pageUnderline)
             append('|').append(resolvedPaginationStyle.emphasisUnderlineStyle)
             append('|').append(resolvedPaginationStyle.bodyPaint.textSize)
@@ -3650,6 +3651,73 @@ class ReadBookController(
                 paginationStyle.paddingBottomPx - LegacyReaderPageDecorationFactory.footerExtentPx()
         val contentWidth = contentRight - contentLeft
         if (contentBottom <= contentTop || contentWidth < 1f) return null
+        // 竖排（古书）滚动：提示/占位页同样转置成一根横向列带（宽 = 真实屏宽，高 = 真实屏高），
+        // 否则加载中、继续滑动提示等页面会以横排几何混进横向滚动的列带堆叠里。
+        val verticalScroll = paginationStyle.isScroll && paginationStyle.verticalText &&
+            ReadBook.book?.isPdf != true && ReadBook.book?.isImage != true
+        if (verticalScroll) {
+            val lineHeight = paginationStyle.bodyTextHeightPx
+            val sliceWidth = viewport.widthPx.toFloat()
+            val layoutWidth = (contentBottom - contentTop).coerceAtLeast(1f)
+            val layout = StaticLayout.Builder
+                .obtain(text, 0, text.length, paginationStyle.bodyPaint, layoutWidth.toInt())
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(0f, 1f)
+                .setIncludePad(false)
+                .build()
+            val layoutBlockTop = ((sliceWidth - layout.height) / 2f).coerceAtLeast(0f)
+            val elements = (0 until layout.lineCount).map { lineIndex ->
+                val lineTop = layoutBlockTop + layout.getLineTop(lineIndex)
+                val lineWidth = layout.getLineMax(lineIndex)
+                val x = contentTop + ((layoutWidth - lineWidth) / 2f).coerceAtLeast(0f)
+                val raw = ReaderElement.Text(
+                    bounds = ReaderRect(x, lineTop, x + lineWidth, lineTop + lineHeight),
+                    baselinePx = layoutBlockTop + layout.getLineBaseline(lineIndex),
+                    value = text.substring(
+                        layout.getLineStart(lineIndex),
+                        layout.getLineEnd(lineIndex)
+                    ),
+                    style = paginationStyle.bodyStyle,
+                    selected = false,
+                    emphasized = true,
+                    chapterPosition = 0,
+                    paragraphIndex = -1,
+                )
+                io.legado.app.feature.reader.core.layout.transposeElementForVerticalText(
+                    raw,
+                    sliceWidth,
+                ) as ReaderElement.Text
+            }
+            val verticalPage = ReaderPage(
+                id = id,
+                chapterTitle = chapterTitle,
+                text = text,
+                widthPx = viewport.widthPx,
+                heightPx = viewport.heightPx,
+                contentTopPx = 0f,
+                contentBottomPx = viewport.widthPx.toFloat(),
+                contentLeftPx = contentLeft,
+                contentRightPx = contentRight,
+                elements = elements,
+                revision = 1L,
+                scrollExtentPx = viewport.widthPx.toFloat(),
+                isVerticalText = true,
+                isPlaceholder = true,
+            )
+            return verticalPage.copy(
+                decoration = LegacyReaderPageDecorationFactory.create(
+                    page = verticalPage,
+                    chapterPageCount = directReaderChapterPageCounts[verticalPage.id.chapterIndex] ?: 0,
+                    time = viewModel.pageTime,
+                    batteryPercent = viewModel.pageBatteryPercent,
+                    hasBookmark = false,
+                    contentPaddingLeftPx = viewport.contentPadding.left,
+                    contentPaddingTopPx = viewport.contentPadding.top,
+                    contentPaddingRightPx = viewport.contentPadding.right,
+                    contentPaddingBottomPx = viewport.contentPadding.bottom,
+                ),
+            )
+        }
         val lineHeight = paginationStyle.bodyTextHeightPx
         val layout = StaticLayout.Builder
             .obtain(

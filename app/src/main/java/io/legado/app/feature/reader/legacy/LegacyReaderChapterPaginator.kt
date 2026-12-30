@@ -279,25 +279,42 @@ object LegacyReaderChapterPaginator {
         )
         // 分页会话先于测量建立：块一到就推进排版游标，页成型即经 [onPage] 流出
         // （旧 View `TextChapterLayout` 也是边排版边 `channel.trySend`）。
+        // 竖排（古书）模式：真实视口顺时针旋转 90° 作为横排排版空间使用，
+        // 把宽高与左右/上下内边距对调，页成型后再由分页器转置坐标（见 ReaderVerticalLayout）。
+        val verticalText = paginationStyle.verticalText && !book.isPdf
+        val originalPaddingLeftPx =
+            (paginationStyle.paddingLeftPx + contentPaddingLeftPx).toFloat()
+        val originalPaddingTopPx =
+            (paginationStyle.paddingTopPx + contentPaddingTopPx).toFloat() + headerExtentPx
+        val originalPaddingRightPx =
+            (paginationStyle.paddingRightPx + contentPaddingRightPx).toFloat()
+        val originalPaddingBottomPx =
+            (paginationStyle.paddingBottomPx + contentPaddingBottomPx).toFloat() + footerExtentPx
+        val pageColumnCount = if (verticalText || book.isPdf) {
+            1
+        } else {
+            paginationStyle.columnCount(viewportWidthPx, viewportHeightPx)
+        }
         val paginationConfig = ReaderPaginationConfig(
             chapterIndex = chapter.index,
             chapterTitle = displayTitle,
-            columnCount = if (book.isPdf) 1 else paginationStyle.columnCount(viewportWidthPx, viewportHeightPx),
-            viewportWidthPx = viewportWidthPx,
-            viewportHeightPx = viewportHeightPx,
-            paddingLeftPx = (paginationStyle.paddingLeftPx + contentPaddingLeftPx).toFloat(),
-            paddingTopPx = (paginationStyle.paddingTopPx + contentPaddingTopPx).toFloat() +
-                    headerExtentPx,
-            paddingRightPx = (paginationStyle.paddingRightPx + contentPaddingRightPx).toFloat(),
-            paddingBottomPx = (paginationStyle.paddingBottomPx + contentPaddingBottomPx).toFloat() +
-                    footerExtentPx,
+            columnCount = pageColumnCount,
+            viewportWidthPx = if (verticalText) viewportHeightPx else viewportWidthPx,
+            viewportHeightPx = if (verticalText) viewportWidthPx else viewportHeightPx,
+            paddingLeftPx = if (verticalText) originalPaddingTopPx else originalPaddingLeftPx,
+            paddingTopPx = if (verticalText) originalPaddingRightPx else originalPaddingTopPx,
+            paddingRightPx = if (verticalText) originalPaddingBottomPx else originalPaddingRightPx,
+            paddingBottomPx = if (verticalText) originalPaddingLeftPx else originalPaddingBottomPx,
             lineHeightPx = paginationStyle.bodyTextHeightPx,
             baselineOffsetPx = paginationStyle.bodyBaselineOffsetPx,
             lineSpacingMultiplier = paginationStyle.lineSpacingExtra,
+            // 竖排（古书）同样支持连续滚动：排版空间旋转 90° 后连续排，页在真实屏幕上变成
+            // 自右向左横向堆叠的列带（见 ReaderPaginator.buildPage 的竖排分支）。
             continuousScroll = paginationStyle.isScroll,
-            singleImageStyle = singleImage,
+            singleImageStyle = if (verticalText) false else singleImage,
             chapterEndPaddingPx = CHAPTER_END_PADDING_DP.dpToPx(),
-            fillLastPageToViewport = fillLastPageToViewport && paginationStyle.isScroll && !book.isPdf,
+            fillLastPageToViewport = !verticalText && fillLastPageToViewport &&
+                    paginationStyle.isScroll && !book.isPdf,
             inlineImagesPreserveScrollLine = imageLayoutMode == ReaderImageLayoutMode.INLINE,
             textBottomJustify = paginationStyle.textBottomJustify,
             pageUnderline = paginationStyle.pageUnderline,
@@ -309,11 +326,13 @@ object LegacyReaderChapterPaginator {
             // 旧 `TextChapterLayout.kt:977-1010` 的居中只发生在"空正文"（`emptyContent`）与
             // `imgStyleSingle` 两种情形；**卷章有正文时旧版不居中**（走 `durY + titleTopSpacing`），
             // 所以这里不并入 `chapter.isVolume`。
-            titlePageCenterVertical = content.textList.isEmpty() || singleImage,
+            titlePageCenterVertical = content.textList.isEmpty() ||
+                    (singleImage && !verticalText),
             titleParagraphSpacingPx = paginationStyle.titleTextHeightPx * paginationStyle.paragraphSpacing / 10f,
             titleSegmentSpacingPx = paginationStyle.titleTextHeightPx * paginationStyle.titleLineSpacingSub,
             letterSpacingPx = bodyPaint.letterSpacing * bodyPaint.textSize,
             revision = revision,
+            verticalText = verticalText,
         )
         val paginationMetrics = if (tracing) ReaderPaginationMetrics() else null
         val paginationSession = ReaderPaginationSession(paginationConfig, paginationMetrics)
@@ -328,6 +347,14 @@ object LegacyReaderChapterPaginator {
         var acceptNs = 0L
         var acceptedBlocks = 0L
         val measureStartNs = if (tracing) System.nanoTime() else 0L
+        // 竖排（古书）排版空间的行宽 = 真实屏高 - 上下内边距；横排沿用按列宽计算的结果
+        val imageAvailableWidthPx = (if (verticalText) {
+            viewportHeightPx - originalPaddingTopPx - originalPaddingBottomPx
+        } else {
+            (viewportWidthPx / paginationStyle.columnCount(viewportWidthPx, viewportHeightPx) -
+                paginationStyle.paddingLeftPx - paginationStyle.paddingRightPx -
+                contentPaddingLeftPx - contentPaddingRightPx).toFloat()
+        }).coerceAtLeast(0f)
         val measured = ReaderPerfTrace.section("pagination.measure") {
             measurer.measure(
             layoutSource,
@@ -342,18 +369,14 @@ object LegacyReaderChapterPaginator {
                 titleAlignment = if (titleMode == 1 || chapter.isVolume ||
                     content.textList.isEmpty() || singleImage
                 ) ReaderTextAlignment.CENTER else ReaderTextAlignment.START,
-                imagePageBreakBefore = singleImage,
-                imagePageBreakAfter = singleImage,
-                titlePageBreakAfter = singleImage && content.textList.isNotEmpty(),
+                imagePageBreakBefore = singleImage && !verticalText,
+                imagePageBreakAfter = singleImage && !verticalText,
+                titlePageBreakAfter = singleImage && content.textList.isNotEmpty() && !verticalText,
                 imageLayoutMode = imageLayoutMode,
                 imageAlignment = imageAlignment,
                 excludeActionImages = paginationStyle.excludeActionImages,
                 localImageDensity = paginationStyle.density,
-                imageAvailableWidthPx = (
-                    viewportWidthPx / paginationStyle.columnCount(viewportWidthPx, viewportHeightPx) -
-                        paginationStyle.paddingLeftPx - paginationStyle.paddingRightPx -
-                        contentPaddingLeftPx - contentPaddingRightPx
-                    ).coerceAtLeast(0).toFloat(),
+                imageAvailableWidthPx = imageAvailableWidthPx,
                 bodyLineHeightPx = paginationStyle.bodyTextHeightPx,
                 bodyBaselineOffsetPx = paginationStyle.bodyBaselineOffsetPx,
                 titleLineHeightPx = paginationStyle.titleTextHeightPx,

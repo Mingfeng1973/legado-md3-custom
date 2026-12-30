@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v133
+      VERSION_TAG: v3.26.35-md3-zhcn-v134
     steps:
       - uses: actions/checkout@v5
         with:
@@ -53,18 +53,18 @@ jobs:
             printf 'RELEASE_KEY_ALIAS=%s\n' "$KEY_ALIAS"
             printf 'RELEASE_KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
           } >> "$GITHUB_WORKSPACE/gradle.properties"
-      - name: Build Release (noR8) APK
+      - name: Build Release (R8) APK
         run: |
           chmod +x gradlew
-          bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreNoR8 -PenableAbiSplits=false --no-daemon --no-configuration-cache
+          bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 169
+          COMMIT_NUMBER: 22641
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
         run: |
-          ls -la app/build/outputs/apk/appCore/noR8/
-          find app/build/outputs/apk/appCore/noR8/ -name "*.apk"
+          ls -la app/build/outputs/apk/appCore/release/
+          find app/build/outputs/apk/appCore/release/ -name "*.apk"
 
       - name: Find APK
         id: apk
@@ -85,7 +85,8 @@ jobs:
             Word（.docx/.doc）本地阅读、英文两端对齐优化、可配置横竖屏切换按钮、
             横屏注释窗尺寸优化、图片双击缩放均衡、页脚整书进度修正、
             CBETA OPDS 下载兼容修复、目录/书签/标记搜索简繁通搜、
-            滑动参数按钮并入阅读按钮池等改动。
+            滑动参数按钮并入阅读按钮池、中文书籍竖排（古书）阅读、
+            阅读界面护眼模式（仿静读天下蓝光过滤）等改动。
 
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}

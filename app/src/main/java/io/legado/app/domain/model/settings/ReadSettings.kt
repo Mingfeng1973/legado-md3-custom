@@ -15,6 +15,8 @@ data class ReadSettings(
     val defaultSourceChangeAll: Boolean = true,
     val textFullJustify: Boolean = true,
     val textBottomJustify: Boolean = true,
+    /** 竖排（古书）排版模式：分页层转置 + 逐字竖排绘制。 */
+    val verticalText: Boolean = false,
     val adaptSpecialStyle: Boolean = true,
     val useZhLayout: Boolean = false,
     val showBrightnessView: String = "0",

@@ -1072,6 +1072,7 @@
     <string name="auto_change_source">Change Source Automatically</string>
     <string name="text_full_justify">Text Justified</string>
     <string name="text_bottom_justify">Text Align Bottom</string>
+    <string name="vertical_text_mode">Vertical Text (Ancient Book)</string>
     <string name="text_alignment">Alignment</string>
     <string name="auto_page_speed">Auto scroll speed</string>
     <string name="sort_by_url">Sort by URL</string>

@@ -9,6 +9,7 @@ data class ReaderRect(val left: Float, val top: Float, val right: Float, val bot
     val height get() = bottom - top
     fun contains(x: Float, y: Float): Boolean = x in left..right && y in top..bottom
     fun offsetY(deltaY: Float) = copy(top = top + deltaY, bottom = bottom + deltaY)
+    fun offsetX(deltaX: Float) = copy(left = left + deltaX, right = right + deltaX)
 }
 
 data class ReaderTextStyle(
@@ -394,6 +395,8 @@ data class ReaderPage(
      */
     val contentLeftPx: Float = 0f,
     val contentRightPx: Float = widthPx.toFloat(),
+    /** 竖排（古书）页：元素坐标已从排版空间转置回真实屏幕坐标，绘制层需逐字竖排。 */
+    val isVerticalText: Boolean = false,
 ) {
     fun elementAt(x: Float, y: Float): ReaderElement? =
         elements.firstOrNull {
@@ -409,6 +412,7 @@ data class ReaderPage(
             widthPx == other.widthPx && heightPx == other.heightPx &&
             contentTopPx == other.contentTopPx && contentBottomPx == other.contentBottomPx &&
             scrollExtentPx == other.scrollExtentPx &&
+            isVerticalText == other.isVerticalText &&
             elements.size == other.elements.size &&
             elements.indices.all { index ->
                 elements[index]::class == other.elements[index]::class &&

@@ -126,16 +126,37 @@ internal class ReaderNativeBodyView(
         if (width <= 0 || height <= 0) return
         val currentPalette = palette ?: return
         val viewportHeight = height.toFloat()
+        val viewportWidth = width.toFloat()
         val renderPages = pagesProvider?.invoke().orEmpty()
         val currentPageTopOffsetPx = currentPageTopOffsetProvider?.invoke() ?: 0f
         val pageWindow = pageWindowProvider?.invoke()
+        val verticalText = pageWindow?.current?.isVerticalText == true ||
+            renderPages.firstOrNull()?.isVerticalText == true
         val placements = if (renderPages.isNotEmpty()) {
-            ReaderNativeRenderPlan.placements(
-                renderPages = renderPages,
-                currentPageTopOffsetPx = currentPageTopOffsetPx,
-                scrollOffsetPx = scrollOffsetPx,
-                viewportHeightPx = viewportHeight,
-            )
+            if (verticalText) {
+                ReaderNativeRenderPlan.horizontalPlacements(
+                    renderPages = renderPages,
+                    currentPageTopOffsetPx = currentPageTopOffsetPx,
+                    scrollOffsetPx = scrollOffsetPx,
+                    viewportWidthPx = viewportWidth,
+                )
+            } else {
+                ReaderNativeRenderPlan.placements(
+                    renderPages = renderPages,
+                    currentPageTopOffsetPx = currentPageTopOffsetPx,
+                    scrollOffsetPx = scrollOffsetPx,
+                    viewportHeightPx = viewportHeight,
+                )
+            }
+        } else if (verticalText) {
+            pageWindow?.let {
+                ReaderNativeRenderPlan.horizontalPlacements(
+                    renderPages = listOfNotNull(it.previous, it.current, it.next, it.nextPlus),
+                    currentPageTopOffsetPx = it.previous?.scrollExtentPx ?: 0f,
+                    scrollOffsetPx = scrollOffsetPx,
+                    viewportWidthPx = viewportWidth,
+                )
+            }.orEmpty()
         } else {
             pageWindow?.let {
                 ReaderNativeRenderPlan.placements(it, scrollOffsetPx, viewportHeight)
@@ -143,7 +164,9 @@ internal class ReaderNativeBodyView(
         }
         if (placements.isEmpty()) return
 
-        val clip = pageWindow?.contentClipRect()
+        // 竖排滚动：每页是横向堆叠的列带，不做整屏内容区裁剪（裁剪按纵向视口推导）；
+        // 元素级可见性改由横向范围过滤，见下方 drawScrollPageContent 的 visibleLeft/Right。
+        val clip = if (verticalText) null else pageWindow?.contentClipRect()
         if (clip != null) {
             canvas.save()
             canvas.clipRect(clip.left, clip.top, clip.right, clip.bottom)
@@ -175,15 +198,24 @@ internal class ReaderNativeBodyView(
                     } else {
                         emptyList()
                     }
-                    val rubberBand = chapterRubberBand(page, pageWindow, scrollOffsetPx)
+                    val rubberBand = if (verticalText) {
+                        ChapterRubberBand(1f, 0f)
+                    } else {
+                        chapterRubberBand(page, pageWindow, scrollOffsetPx)
+                    }
                     withTransform({
-                        translate(0f, placement.topPx)
-                        if (rubberBand.scaleY != 1f) {
-                            scale(
-                                scaleX = 1f,
-                                scaleY = rubberBand.scaleY,
-                                pivot = Offset(0f, rubberBand.pivotY),
-                            )
+                        if (verticalText) {
+                            // 竖排滚动：placement.topPx 存的是横向平移量
+                            translate(placement.topPx, 0f)
+                        } else {
+                            translate(0f, placement.topPx)
+                            if (rubberBand.scaleY != 1f) {
+                                scale(
+                                    scaleX = 1f,
+                                    scaleY = rubberBand.scaleY,
+                                    pivot = Offset(0f, rubberBand.pivotY),
+                                )
+                            }
                         }
                     }) {
                         drawScrollPageContent(
@@ -201,6 +233,13 @@ internal class ReaderNativeBodyView(
                             visibleTopPx = -placement.topPx - ReaderNativeRenderPlan.VISIBLE_MARGIN_PX,
                             visibleBottomPx = viewportHeight - placement.topPx +
                                 ReaderNativeRenderPlan.VISIBLE_MARGIN_PX,
+                            visibleLeftPx = if (verticalText) {
+                                -placement.topPx - ReaderNativeRenderPlan.VISIBLE_MARGIN_PX
+                            } else Float.NEGATIVE_INFINITY,
+                            visibleRightPx = if (verticalText) {
+                                viewportWidth - placement.topPx +
+                                    ReaderNativeRenderPlan.VISIBLE_MARGIN_PX
+                            } else Float.POSITIVE_INFINITY,
                         )
                     }
                 }

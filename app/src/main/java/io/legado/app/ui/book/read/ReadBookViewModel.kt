@@ -2058,6 +2058,7 @@ class ReadBookViewModel(
         tipFooterColorNight = ReadBookConfig.tipFooterColorNight,
         textFullJustify = readSettingsRepository.currentSettings.textFullJustify,
         textBottomJustify = readSettingsRepository.currentSettings.textBottomJustify,
+        verticalText = readSettingsRepository.currentSettings.verticalText,
         configNames = readBookStyleConfigRepository.currentState.items.map { it.name }
             .filter { it.isNotBlank() }
             .toImmutableList(),

@@ -76,6 +76,9 @@ class ReadSettingsRepository(
     suspend fun setTextBottomJustify(value: Boolean) =
         settingsRepository.putBoolean(PreferKey.textBottomJustify, value)
 
+    suspend fun setVerticalText(value: Boolean) =
+        settingsRepository.putBoolean(PreferKey.verticalText, value)
+
     suspend fun setAdaptSpecialStyle(value: Boolean) =
         settingsRepository.putBoolean(PreferKey.adaptSpecialStyle, value)
 
@@ -398,6 +401,7 @@ class ReadSettingsRepository(
             defaultSourceChangeAll = compatDsValue(Keys.DefaultSourceChangeAll, true),
             textFullJustify = compatDsValue(Keys.TextFullJustify, true),
             textBottomJustify = compatDsValue(Keys.TextBottomJustify, true),
+            verticalText = compatDsValue(Keys.VerticalText, false),
             adaptSpecialStyle = compatDsValue(Keys.AdaptSpecialStyle, true),
             useZhLayout = compatDsValue(Keys.UseZhLayout, false),
             showBrightnessView = compatDsString(PreferKey.readBrightnessMode)
@@ -551,6 +555,7 @@ class ReadSettingsRepository(
         val DefaultSourceChangeAll = booleanPreferencesKey(PreferKey.defaultSourceChangeAll)
         val TextFullJustify = booleanPreferencesKey(PreferKey.textFullJustify)
         val TextBottomJustify = booleanPreferencesKey(PreferKey.textBottomJustify)
+        val VerticalText = booleanPreferencesKey(PreferKey.verticalText)
         val AdaptSpecialStyle = booleanPreferencesKey(PreferKey.adaptSpecialStyle)
         val UseZhLayout = booleanPreferencesKey(PreferKey.useZhLayout)
         val ThemeGridColumns = intPreferencesKey(PreferKey.themeGridColumns)
@@ -702,6 +707,7 @@ internal fun ReadSettings.toGatewayPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.defaultSourceChangeAll to defaultSourceChangeAll,
     PreferKey.textFullJustify to textFullJustify,
     PreferKey.textBottomJustify to textBottomJustify,
+    PreferKey.verticalText to verticalText,
     PreferKey.adaptSpecialStyle to adaptSpecialStyle,
     PreferKey.useZhLayout to useZhLayout,
     PreferKey.themeGridColumns to themeGridColumns,

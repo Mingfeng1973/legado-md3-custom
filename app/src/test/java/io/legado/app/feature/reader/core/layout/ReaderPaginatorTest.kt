@@ -1331,6 +1331,44 @@ class ReaderPaginatorTest {
         assertEquals(listOf(0, 1, 2), emitted)
     }
 
+    /** 竖排滚动：真实 1080×2340，排版空间交换后列高应接近真实屏高。 */
+    @Test
+    fun verticalScrollColumnsUseRealScreenHeight() {
+        val verticalConfig = config.copy(
+            viewportWidthPx = 2340,
+            viewportHeightPx = 1080,
+            paddingLeftPx = 90f,
+            paddingTopPx = 70f,
+            paddingRightPx = 90f,
+            paddingBottomPx = 70f,
+            continuousScroll = true,
+            verticalText = true,
+            lineHeightPx = 100f,
+            baselineOffsetPx = 80f,
+        )
+        val items = (0 until 60).map { index ->
+            ReaderMeasuredInlineItem.Text("字", 90f, style, index)
+        }
+        val block = ReaderMeasuredBlock.InlineParagraph(
+            items = items,
+            indentCharacters = 0,
+            alignment = ReaderTextAlignment.START,
+            lineHeightPx = 100f,
+            baselineOffsetPx = 80f,
+            baseTextSizePx = 84f,
+        )
+        val pages = ReaderPaginator.paginateBlocks(listOf(block), verticalConfig)
+        val first = pages.first()
+        val texts = first.elements.filterIsInstance<ReaderElement.Text>()
+        val maxBottom = texts.maxOf { it.bounds.bottom }
+        val maxTop = texts.maxOf { it.bounds.top }
+        val pageWidth = first.widthPx
+        println("VDT pages=${pages.size} width=${first.widthPx} height=${first.heightPx} " +
+            "maxTop=$maxTop maxBottom=$maxBottom firstPageTexts=${texts.size}")
+        assertTrue("col bottom=$maxBottom should approach 2250", maxBottom > 2000f)
+        assertTrue("page width=$pageWidth", pageWidth > 200)
+    }
+
     /** 空章（没有任何 block）不产出页，也不能让流式会话收尾时越界。 */
     @Test
     fun streamingSessionWithNoBlocksProducesNoPages() {

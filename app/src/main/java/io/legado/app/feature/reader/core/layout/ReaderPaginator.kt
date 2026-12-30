@@ -1,5 +1,6 @@
 package io.legado.app.feature.reader.core.layout
 
+import io.legado.app.feature.reader.hasVerticalForm
 import io.legado.app.feature.reader.core.model.ReaderElement
 import io.legado.app.feature.reader.core.model.ReaderEmphasisUnderline
 import io.legado.app.feature.reader.core.model.ReaderPage
@@ -14,6 +15,7 @@ import io.legado.app.feature.reader.core.model.frameRightPx
 import io.legado.app.feature.reader.core.model.frameTopPx
 import io.legado.app.feature.reader.core.style.ReaderCharacterStyle
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 enum class ReaderTextAlignment { START, CENTER, END, JUSTIFY }
 enum class ReaderImageScaleMode { CONTAIN_NO_UPSCALE, FIT_WIDTH, FIT_PAGE }
@@ -79,6 +81,8 @@ data class ReaderPaginationConfig(
      * 都凭空多出一屏空白；只有单页/极短章节才需要补白凑满一屏。
      */
     val fillLastPageToViewport: Boolean = false,
+    /** 竖排（古书）模式：排版视口为真实视口顺时针旋转 90°，出页时转置回真实坐标。 */
+    val verticalText: Boolean = false,
 ) {
     init {
         require(columnCount in 1..2)
@@ -592,11 +596,22 @@ internal class ReaderPaginationSession(
         appendSeparator: Boolean,
     ) {
         if (paragraph.items.isEmpty()) return
+        // 竖排时引号等标点会换成竖排专用字形（﹁﹂︽︾ 等），这些字形按全角字格设计；
+        // 但部分字体的横排度量（U+201C 等）只有半角宽，转置后单元格只有半格高，
+        // 居中绘制就会溢到相邻字（如开引号叠在「不」字顶部）。竖排时统一补足为全角格宽。
+        val paragraphItems: List<ReaderMeasuredInlineItem> = if (config.verticalText) {
+            val em = paragraph.baseTextSizePx
+            if (em > 0f) paragraph.items.map { item ->
+                if (item is ReaderMeasuredInlineItem.Text && item.value.length == 1 &&
+                    hasVerticalForm(item.value[0]) && item.widthPx < em
+                ) item.copy(widthPx = em) else item
+            } else paragraph.items
+        } else paragraph.items
         val setupStartNs = if (metrics != null) System.nanoTime() else 0L
         val letterSpacing = paragraph.letterSpacingPx ?: config.letterSpacingPx
         val indentWidth = paragraph.indentWidthPx
             ?: (paragraph.baseTextSizePx + letterSpacing) * paragraph.indentCharacters
-        val ideographWidth = paragraph.items.filterIsInstance<ReaderMeasuredInlineItem.Text>()
+        val ideographWidth = paragraphItems.filterIsInstance<ReaderMeasuredInlineItem.Text>()
             .firstOrNull { it.widthPx > 0f }?.widthPx ?: paragraph.lineHeightPx
         // 背景图（九宫格框、色带、气泡）通常只出现在章内少数几段。整段没有背景图时，
         // 内缩、绘制实例、邻行探测恒为空，却仍要逐字求值——当前章 2,292 个字形每行
@@ -604,14 +619,14 @@ internal class ReaderPaginationSession(
         // 顺带在建 `clusters` 那一趟里判定，不额外再扫一遍段落。
         var hasBackgroundImages = false
         var hasRubyGroups = false
-        val clusters = ArrayList<String>(paragraph.items.size)
+        val clusters = ArrayList<String>(paragraphItems.size)
         /**
          * 每个字要在左右两侧让出的命中字距（段内恒为 0，只有命中段首字/末字带值，见
          * [io.legado.app.feature.reader.legacy.LegacyReaderStyleRangeMapper]）。断行、自然宽度
          * 与落笔推进都要用它，否则一行的实际占宽会比算出来的宽，两端对齐会算错间隙。
          */
-        val matchSpacingPx = FloatArray(paragraph.items.size)
-        paragraph.items.forEachIndexed { index, item ->
+        val matchSpacingPx = FloatArray(paragraphItems.size)
+        paragraphItems.forEachIndexed { index, item ->
             when (item) {
                 is ReaderMeasuredInlineItem.Text -> {
                     if (item.style.backgroundImage != null) hasBackgroundImages = true
@@ -628,15 +643,15 @@ internal class ReaderPaginationSession(
         }
 
         fun backgroundOf(index: Int) = if (hasBackgroundImages) {
-            (paragraph.items[index] as? ReaderMeasuredInlineItem.Text)?.style?.backgroundImage
+            (paragraphItems[index] as? ReaderMeasuredInlineItem.Text)?.style?.backgroundImage
         } else null
 
-        val rubyGroupIds = if (hasRubyGroups) IntArray(paragraph.items.size) { index ->
-            (paragraph.items[index] as? ReaderMeasuredInlineItem.Text)?.rubyGroupId ?: 0
+        val rubyGroupIds = if (hasRubyGroups) IntArray(paragraphItems.size) { index ->
+            (paragraphItems[index] as? ReaderMeasuredInlineItem.Text)?.rubyGroupId ?: 0
         } else null
 
-        val breakerWidthsPx = FloatArray(paragraph.items.size) { index ->
-            paragraph.items[index].widthPx + letterSpacing + matchSpacingPx[index]
+        val breakerWidthsPx = FloatArray(paragraphItems.size) { index ->
+            paragraphItems[index].widthPx + letterSpacing + matchSpacingPx[index]
         }
         val breaker = ChineseLineBreaker(
             clusters = clusters,
@@ -658,7 +673,7 @@ internal class ReaderPaginationSession(
         // Keep a forbidden Chinese break intact even if its row has to consume the
         // remaining slack, matching the legacy punctuation priority.
         // 谓词里「同一标点连打可断」那条例外同样作用在这里：行尾收紧时也能切在 `！！！` 中间。
-        while (starts.last() < paragraph.items.size) {
+        while (starts.last() < paragraphItems.size) {
             val from = starts.last()
             val lineIndent =
                 if (starts.size == 1) indentWidth else paragraph.restLineIndentWidthPx
@@ -666,13 +681,13 @@ internal class ReaderPaginationSession(
             // Advance the original visual-line cursor even when a frame forces the
             // preceding row shorter. Reusing the first end after `from` would strand the
             // remainder of that row as an unnecessary one-character line.
-            var until = originalEnds.getOrElse(starts.lastIndex) { paragraph.items.size }
+            var until = originalEnds.getOrElse(starts.lastIndex) { paragraphItems.size }
                 .coerceAtLeast(from + 1)
 
             fun occupiedWidth(endExclusive: Int): Float {
                 var widthSum = 0.0
                 for (index in from until endExclusive) {
-                    widthSum += (paragraph.items[index].widthPx + matchSpacingPx[index]).toDouble()
+                    widthSum += (paragraphItems[index].widthPx + matchSpacingPx[index]).toDouble()
                 }
                 return widthSum.toFloat() +
                         letterSpacing * (endExclusive - from - 1).coerceAtLeast(0)
@@ -691,7 +706,7 @@ internal class ReaderPaginationSession(
         for (lineIndex in 0 until starts.lastIndex) {
             val from = starts[lineIndex]
             val until = starts[lineIndex + 1]
-            val lineItems = paragraph.items.subList(from, until)
+            val lineItems = paragraphItems.subList(from, until)
             val itemCount = until - from
 
             // 行内项每多一趟遍历，开销就乘上整章字形数：这里把字号缩放、首字颜色、
@@ -780,8 +795,8 @@ internal class ReaderPaginationSession(
 
             fun gapStretches(itemIndex: Int) = itemIndex >= indentItems &&
                     itemIndex < itemCount - 1 &&
-                    !isCapsule(paragraph.items[from + itemIndex]) &&
-                    !isCapsule(paragraph.items[from + itemIndex + 1]) &&
+                    !isCapsule(paragraphItems[from + itemIndex]) &&
+                    !isCapsule(paragraphItems[from + itemIndex + 1]) &&
                     !sameRubyGroup(from + itemIndex, from + itemIndex + 1)
 
             val stretchableGaps = (0 until itemCount - 1).count(::gapStretches)
@@ -1172,6 +1187,64 @@ internal class ReaderPaginationSession(
                 pageExtentPx + config.chapterEndPaddingPx
             }
             else -> pageExtentPx
+        }
+        if (config.verticalText && config.continuousScroll) {
+            // 竖排（古书）+ 连续滚动：排版空间仍是真实屏幕顺时针旋转 90° 的横排视口，
+            // 连续排出来的"页"（排版空间里的一屏）转置到真实屏幕就是一根横向列带：
+            // 宽 = 排版游标长度（stackedExtentPx），高 = 真实屏高（= 排版视口宽）。
+            // 页内转置公式 x' = sliceWidth - 排版y、y' = 排版x；列带按上一页在右、
+            // 下一页在左横向堆叠（见 ReaderNativeRenderPlan.horizontalPlacements）。
+            // contentTop/Bottom 在本模式下表示滚动轴上的视口 [0, 真实屏宽]，
+            // 于是 scrollViewportExtentPx() = 真实屏宽，就是横向滚动一屏的长度。
+            val sliceWidthPx = stackedExtentPx.coerceAtLeast(1f)
+            return ReaderPage(
+                id = ReaderPageId(config.chapterIndex, pageIndex),
+                chapterTitle = config.chapterTitle,
+                text = pageTexts[pageIndex].toString(),
+                widthPx = sliceWidthPx.roundToInt().coerceAtLeast(1),
+                heightPx = config.viewportWidthPx,
+                contentTopPx = 0f,
+                contentBottomPx = config.viewportHeightPx.toFloat(),
+                contentLeftPx = config.paddingBottomPx,
+                contentRightPx = (config.viewportWidthPx - config.paddingTopPx)
+                    .coerceAtLeast(config.paddingBottomPx),
+                elements = pageElements.map {
+                    transposeElementForVerticalText(it, sliceWidthPx)
+                },
+                revision = config.revision,
+                scrollExtentPx = sliceWidthPx,
+                decoration = config.decoration,
+                inlineImagesPreserveScrollLine = config.inlineImagesPreserveScrollLine,
+                emphasisUnderlineStyle = config.emphasisUnderlineStyle,
+                isVerticalText = true,
+            )
+        }
+        if (config.verticalText) {
+            // 竖排（古书）：排版空间 = 真实屏幕顺时针旋转 90°（见 ReaderVerticalLayout）。
+            // 这里把页面转置回真实坐标：宽 = 真实屏宽（排版时的视口高），高 = 真实屏高（排版时的视口宽）。
+            val pageWidthPx = config.viewportHeightPx.toFloat()
+            return ReaderPage(
+                id = ReaderPageId(config.chapterIndex, pageIndex),
+                chapterTitle = config.chapterTitle,
+                text = pageTexts[pageIndex].toString(),
+                widthPx = config.viewportHeightPx,
+                heightPx = config.viewportWidthPx,
+                contentTopPx = config.paddingLeftPx,
+                contentBottomPx = (config.viewportWidthPx - config.paddingRightPx)
+                    .coerceAtLeast(config.paddingLeftPx),
+                contentLeftPx = config.paddingBottomPx,
+                contentRightPx = (config.viewportHeightPx - config.paddingTopPx)
+                    .coerceAtLeast(config.paddingBottomPx),
+                elements = pageElements.map {
+                    transposeElementForVerticalText(it, pageWidthPx)
+                },
+                revision = config.revision,
+                scrollExtentPx = config.viewportWidthPx.toFloat(),
+                decoration = config.decoration,
+                inlineImagesPreserveScrollLine = config.inlineImagesPreserveScrollLine,
+                emphasisUnderlineStyle = config.emphasisUnderlineStyle,
+                isVerticalText = true,
+            )
         }
         return ReaderPage(
             id = ReaderPageId(config.chapterIndex, pageIndex),

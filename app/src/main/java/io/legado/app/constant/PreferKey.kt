@@ -105,6 +105,7 @@ object PreferKey {
     const val readBodyToLh = "readBodyToLh"
     const val textFullJustify = "textFullJustify"
     const val textBottomJustify = "textBottomJustify"
+    const val verticalText = "verticalText"
     const val autoReadSpeed = "autoReadSpeed"
     const val defaultCover = "defaultCover"
     const val defaultCoverDark = "defaultCoverDark"

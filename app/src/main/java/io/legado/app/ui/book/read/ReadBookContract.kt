@@ -206,6 +206,8 @@ data class ReadSheetConfigUiState(
     val tipFooterColorNight: Int = 0,
     val textFullJustify: Boolean = true,
     val textBottomJustify: Boolean = true,
+    /** 竖排（古书）模式。 */
+    val verticalText: Boolean = false,
     val configNames: ImmutableList<String> = persistentListOf(),
 )
 
@@ -2012,6 +2014,9 @@ sealed interface ConfigUpdate {
         override val actions = setOf(ConfigUpdateAction.RebuildWholeBookPageIndex, ConfigUpdateAction.ReloadContent)
     }
     data class TextBottomJustify(val value: Boolean) : ConfigUpdate {
+        override val actions = setOf(ConfigUpdateAction.RebuildWholeBookPageIndex, ConfigUpdateAction.ReloadContent)
+    }
+    data class VerticalText(val value: Boolean) : ConfigUpdate {
         override val actions = setOf(ConfigUpdateAction.RebuildWholeBookPageIndex, ConfigUpdateAction.ReloadContent)
     }
     data class AdaptSpecialStyle(val value: Boolean) : ConfigUpdate {

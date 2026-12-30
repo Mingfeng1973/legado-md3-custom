@@ -7,9 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
@@ -87,6 +87,24 @@ object EyeProtection {
         LocalTime.parse(normalized)
     }.getOrNull()
 
+    /**
+     * 仿静读天下「蓝色光波过滤」的遮罩色（ARGB）。
+     * 静读天下不是缩放 RGB 通道，而是在阅读视图上盖一层随强度变化的暖色纯色：
+     * 0..80 档内 R 从 200 降到 10、G 从 180 降到 10、B 从 60 降到 0，同时 Alpha 从 0 升到 180。
+     * 颜色本身逐步变深变暖、叠加透明度又逐步提高，浅底会过渡成暖棕/牛皮纸色，而不是单纯的黄绿。
+     * 本项目的强度是 0..100，按比例映射到静读天下的 0..80 档。
+     */
+    fun overlayColorForIntensity(intensity: Int): Int {
+        val clamped = intensity.coerceIn(MIN_INTENSITY, MAX_INTENSITY)
+        if (clamped <= MIN_INTENSITY) return 0
+        val level = clamped * 80f / MAX_INTENSITY
+        val alpha = (level * 180f / 80f).roundToInt().coerceIn(0, 230)
+        val red = (200f - level * 190f / 80f).roundToInt().coerceIn(0, 255)
+        val green = (180f - level * 170f / 80f).roundToInt().coerceIn(0, 255)
+        val blue = (60f - level * 60f / 80f).roundToInt().coerceIn(0, 255)
+        return (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+    }
+
     private val IDENTITY_MATRIX = floatArrayOf(
         1f, 0f, 0f, 0f, 0f,
         0f, 1f, 0f, 0f, 0f,
@@ -95,24 +113,25 @@ object EyeProtection {
     )
 }
 
+/**
+ * 阅读画布专用护眼遮罩：只在调用它的阅读视图上叠一层暖色，不污染菜单、弹窗等 UI。
+ */
 @Composable
-fun Modifier.eyeProtectionColorFilter(
+fun Modifier.eyeProtectionOverlay(
     enabled: Boolean,
     intensity: Int,
 ): Modifier {
-    val cachedColorFilter = remember(enabled, intensity) {
-        if (enabled) {
-            ColorFilter.colorMatrix(
-                ComposeColorMatrix(EyeProtection.matrixValuesForIntensity(intensity))
-            )
+    val overlayColor = remember(enabled, intensity) {
+        if (enabled && intensity > EyeProtection.MIN_INTENSITY) {
+            Color(EyeProtection.overlayColorForIntensity(intensity))
         } else {
-            null
+            Color.Transparent
         }
     }
-    if (cachedColorFilter == null) return this
-
-    return graphicsLayer {
-        colorFilter = cachedColorFilter
+    if (overlayColor.alpha <= 0f) return this
+    return drawWithContent {
+        drawContent()
+        drawRect(overlayColor)
     }
 }
 

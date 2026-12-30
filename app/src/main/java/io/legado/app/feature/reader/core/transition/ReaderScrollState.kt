@@ -37,6 +37,11 @@ object ReaderScrollPolicy {
         nextPlus: ReaderPage? = null,
     ): Float {
         val viewport = (page.contentBottomPx - page.contentTopPx).coerceAtLeast(1f)
+        // 竖排（古书）滚动：栏列已经排满整屏高度，点击/按键步进直接按一屏（横向视口宽）走，
+        // 不再做"保留一行"的行首对齐（那套判断按 y 轴行几何计算，不适用于竖排）。
+        if (page.isVerticalText) {
+            return if (direction == ReaderTurnDirection.PREVIOUS) viewport else -viewport
+        }
         data class Row(val element: ReaderElement, val stackOffset: Float)
         val visible = buildList {
             fun collect(source: ReaderPage, shift: Float) {

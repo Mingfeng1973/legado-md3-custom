@@ -555,6 +555,11 @@ class ReadConfigUpdateDelegate(
                     readSettingsRepository.setTextBottomJustify(update.value)
                 }
             }
+            is ConfigUpdate.VerticalText -> {
+                scope.launch {
+                    readSettingsRepository.setVerticalText(update.value)
+                }
+            }
             is ConfigUpdate.AdaptSpecialStyle -> {
                 scope.launch {
                     readSettingsRepository.setAdaptSpecialStyle(update.value)

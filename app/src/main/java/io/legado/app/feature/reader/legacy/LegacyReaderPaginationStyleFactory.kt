@@ -12,6 +12,7 @@ import io.legado.app.feature.reader.core.source.ReaderTitleSegmentation
 import io.legado.app.feature.reader.platform.ReaderAndroidPaginationStyle
 import io.legado.app.feature.reader.platform.ReaderAndroidPaintFactory
 import io.legado.app.help.book.isImage
+import io.legado.app.help.book.isPdf
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.model.ReadBook
 import io.legado.app.utils.dpToPx
@@ -57,12 +58,16 @@ object LegacyReaderPaginationStyleFactory : KoinComponent {
         val letterSpacing = ReadBookConfig.letterSpacing
         val bodyPaint = ReaderAndroidPaintFactory.createTextPaint(bodyStyle).apply { this.letterSpacing = letterSpacing }
         val titlePaint = ReaderAndroidPaintFactory.createTextPaint(titleStyle).apply { this.letterSpacing = letterSpacing }
+        // 竖排（古书）支持分页与连续滚动两种翻页动画；PDF / 图片书回退横排。
+        val verticalText = ReadBook.verticalTextActive()
+        val isScroll = ReadBook.pageAnim() == 3
         return ReaderAndroidPaginationStyle(
             density = appCtx.resources.displayMetrics.density,
             columnMode = ReaderColumnMode.fromPreference(settings.doubleHorizontalPage),
             isTablet = appCtx.isPad,
-            isScroll = ReadBook.pageAnim() == 3,
+            isScroll = isScroll,
             textBottomJustify = settings.textBottomJustify,
+            verticalText = verticalText,
             pageUnderline = ReadBookConfig.underline
                 .takeIf { it && ReadBook.book?.isImage != true }
                 ?.let {

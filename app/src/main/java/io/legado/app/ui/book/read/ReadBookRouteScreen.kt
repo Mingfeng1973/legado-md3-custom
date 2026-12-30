@@ -833,7 +833,11 @@ fun ReadBookRouteScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("reader_content")
-                            .layerBackdrop(menuBackdrop),
+                            .layerBackdrop(menuBackdrop)
+                            .eyeProtectionOverlay(
+                                enabled = eyeProtectionActive,
+                                intensity = state.eyeProtection.intensity,
+                            ),
                     )
                 } else ReaderCanvasSurface(
                     hostPages = displayedReaderPageWindow ?: readerPageWindow,
@@ -868,6 +872,10 @@ fun ReadBookRouteScreen(
                         if (selectionBackdrop != null) {
                             with(selectionBackdrop) { Modifier.recordReaderWhileSelecting(selectionMenuState) }
                         } else Modifier,
+                    )
+                    .eyeProtectionOverlay(
+                        enabled = eyeProtectionActive,
+                        intensity = state.eyeProtection.intensity,
                     ),
                 onPreviousPage = { controller.completeComposePageTurn(PageDirection.PREV) },
                 onNextPage = { controller.completeComposePageTurn(PageDirection.NEXT) },

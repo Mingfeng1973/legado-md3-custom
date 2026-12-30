@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.read
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +27,28 @@ class EyeProtectionTest {
             EyeProtection.matrixValuesForIntensity(0),
             0f,
         )
+    }
+
+    @Test
+    fun `仿静读天下蓝光遮罩颜色随强度变深变暖`() {
+        assertEquals(0, EyeProtection.overlayColorForIntensity(0))
+        assertEquals(0, EyeProtection.overlayColorForIntensity(-1))
+        assertEquals(
+            EyeProtection.overlayColorForIntensity(100),
+            EyeProtection.overlayColorForIntensity(101),
+        )
+        // 强度 50 → 静读天下 40 档：alpha 90、R 105、G 95、B 30
+        val half = EyeProtection.overlayColorForIntensity(50)
+        assertEquals(90, (half ushr 24) and 0xFF)
+        assertEquals(105, (half ushr 16) and 0xFF)
+        assertEquals(95, (half ushr 8) and 0xFF)
+        assertEquals(30, half and 0xFF)
+        // 强度 100 → 静读天下 80 档：alpha 180、R 10、G 10、B 0
+        val full = EyeProtection.overlayColorForIntensity(100)
+        assertEquals(180, (full ushr 24) and 0xFF)
+        assertEquals(10, (full ushr 16) and 0xFF)
+        assertEquals(10, (full ushr 8) and 0xFF)
+        assertEquals(0, full and 0xFF)
     }
 
     @Test

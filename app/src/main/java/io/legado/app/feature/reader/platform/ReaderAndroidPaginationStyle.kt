@@ -32,6 +32,8 @@ data class ReaderAndroidPaginationStyle(
     val isTablet: Boolean = false,
     val isScroll: Boolean = false,
     val textBottomJustify: Boolean = false,
+    /** 竖排（古书）模式：分页层转置 + 逐字竖排绘制。 */
+    val verticalText: Boolean = false,
     val pageUnderline: ReaderPageUnderline? = null,
     val emphasisUnderlineStyle: ReaderEmphasisUnderline? = null,
     /**
