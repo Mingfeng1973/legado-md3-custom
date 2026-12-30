@@ -189,6 +189,8 @@ import io.legado.app.feature.reader.platform.ReaderTextBackgroundLoader
 import io.legado.app.feature.reader.platform.NativeFlingDriver
 import io.legado.app.feature.reader.nativebody.ReaderNativeBodyBridge
 import io.legado.app.feature.reader.nativebody.ReaderNativeBodyPalette
+import io.legado.app.feature.reader.nativebody.ReaderChapterRubberBandEdge
+import io.legado.app.feature.reader.nativebody.ReaderChapterRubberBandSnap
 import io.legado.app.feature.reader.nativebody.ReaderNativeBodyView
 import io.legado.app.feature.reader.nativebody.ReaderNativeScrollOffsetDelegate
 import io.legado.app.feature.reader.nativebody.ReaderNativeBodyGestureHandler
@@ -558,6 +560,9 @@ fun ReaderCanvasSurface(
     var chapterSnapPlaceholderChapter by remember { mutableStateOf<Int?>(null) }
     var chapterResistReturnActive by remember { mutableStateOf(false) }
     var chapterResistReturnTargetOffset by remember { mutableFloatStateOf(0f) }
+    // 跨章滑入动画期间窗口会先换到目标章，不能再用新窗口偏移反推橡皮筋越界量；
+    // 这里记录从真实视觉越界量线性衰减到 0 的值及章界方向，供正文绘制层统一拉伸。
+    var chapterSnapRubberBand by remember { mutableStateOf<ReaderChapterRubberBandSnap?>(null) }
     // 向下跨章落到下一章首页时，用预录快照盖住目标窗口首帧重录；只在快照就绪时生效。
     var chapterSwapSnapshotPage by remember { mutableStateOf<ReaderPage?>(null) }
     var chapterSwapSnapshotReady by remember { mutableStateOf(false) }
@@ -1047,6 +1052,7 @@ fun ReaderCanvasSurface(
             startOffset: Float,
             targetOffset: Float,
             placeholder: ReaderPage?,
+            snapEdge: ReaderChapterRubberBandEdge,
         ) {
             chapterSnapDirection = placeholder?.let { direction }
             chapterSnapPlaceholderChapter = placeholder?.id?.chapterIndex
@@ -1059,10 +1065,16 @@ fun ReaderCanvasSurface(
             pendingPageWindow = targetWindow
             pageMotionJob?.cancel()
             if (!animate) {
+                chapterSnapRubberBand = null
                 scrollOffset = targetOffset
                 chapterSnapActive = false
                 return
             }
+            val initialSnap = ReaderChapterRubberBandSnap(
+                overscrollPx = visualOverscrollPx.coerceAtLeast(0f),
+                edge = snapEdge,
+            )
+            chapterSnapRubberBand = initialSnap
             pageMotionJob = animationScope.launch {
                 scrollMotionActive = true
                 var completed = false
@@ -1073,9 +1085,21 @@ fun ReaderCanvasSurface(
                             durationMillis = ReaderChapterBoundaryPolicy.SNAP_MILLIS,
                             easing = FastOutSlowInEasing,
                         ),
-                    ) { scrollOffset = value }
+                    ) {
+                        scrollOffset = value
+                        val progress = if (targetOffset == startOffset) {
+                            1f
+                        } else {
+                            ((value - startOffset) / (targetOffset - startOffset))
+                                .coerceIn(0f, 1f)
+                        }
+                        chapterSnapRubberBand = initialSnap.copy(
+                            overscrollPx = initialSnap.overscrollPx * (1f - progress),
+                        )
+                    }
                     completed = true
                 } finally {
+                    chapterSnapRubberBand = null
                     if (!completed && chapterSnapActive) scrollOffset = targetOffset
                     scrollMotionActive = false
                     chapterSnapActive = false
@@ -1090,6 +1114,10 @@ fun ReaderCanvasSurface(
                 val targetOffset = -(page.scrollExtentPx +
                         (window.next?.scrollExtentPx ?: 0f))
                 val startOffset = scrollOffset
+                val initialSnap = ReaderChapterRubberBandSnap(
+                    overscrollPx = (boundaryOffset - startOffset).coerceAtLeast(0f),
+                    edge = ReaderChapterRubberBandEdge.END,
+                )
                 chapterSnapTargetOffset = targetOffset
                 chapterSnapDirection = null
                 chapterSnapPlaceholderChapter = null
@@ -1122,11 +1150,13 @@ fun ReaderCanvasSurface(
                 }
 
                 if (!animate) {
+                    chapterSnapRubberBand = null
                     scrollOffset = targetOffset
                     finishSwitch()
                     chapterSnapActive = false
                     return
                 }
+                chapterSnapRubberBand = initialSnap
                 pageMotionJob = animationScope.launch {
                     scrollMotionActive = true
                     var completed = false
@@ -1137,9 +1167,21 @@ fun ReaderCanvasSurface(
                                 durationMillis = ReaderChapterBoundaryPolicy.SNAP_MILLIS,
                                 easing = FastOutSlowInEasing,
                             ),
-                        ) { scrollOffset = value }
+                        ) {
+                            scrollOffset = value
+                            val progress = if (targetOffset == startOffset) {
+                                1f
+                            } else {
+                                ((value - startOffset) / (targetOffset - startOffset))
+                                    .coerceIn(0f, 1f)
+                            }
+                            chapterSnapRubberBand = initialSnap.copy(
+                                overscrollPx = initialSnap.overscrollPx * (1f - progress),
+                            )
+                        }
                         completed = true
                     } finally {
+                        chapterSnapRubberBand = null
                         if (!completed && chapterSnapActive) scrollOffset = targetOffset
                         if (chapterSnapActive) finishSwitch()
                         scrollMotionActive = false
@@ -1161,6 +1203,7 @@ fun ReaderCanvasSurface(
                 startOffset = boundaryOffset - visualOverscrollPx + page.scrollExtentPx,
                 targetOffset = 0f,
                 placeholder = newWindow.current?.takeIf { it.isPlaceholder },
+                snapEdge = ReaderChapterRubberBandEdge.START,
             )
             return
         }
@@ -1181,6 +1224,7 @@ fun ReaderCanvasSurface(
                 startOffset = visualOverscrollPx - oldPreviousExtent,
                 targetOffset = minOf(0f, viewport - newCurrentExtent),
                 placeholder = previousCurrent?.takeIf { it.isPlaceholder },
+                snapEdge = ReaderChapterRubberBandEdge.END,
             )
             return
         }
@@ -1202,6 +1246,7 @@ fun ReaderCanvasSurface(
                         startOffset = visualOverscrollPx - p1Extent - p0Extent,
                         targetOffset = (viewport - p1Extent - p0Extent).coerceAtMost(0f),
                         placeholder = null,
+                        snapEdge = ReaderChapterRubberBandEdge.END,
                     )
                     return
                 }
@@ -1213,6 +1258,7 @@ fun ReaderCanvasSurface(
             startOffset = visualOverscrollPx - oldPreviousExtent,
             targetOffset = minOf(0f, viewport - previousCurrent.scrollExtentPx),
             placeholder = null,
+            snapEdge = ReaderChapterRubberBandEdge.END,
         )
     }
 
@@ -3476,6 +3522,9 @@ fun ReaderCanvasSurface(
                     chapterRubberBandActiveProvider = {
                         readerTouchActive || chapterResistReturnActive || chapterSnapActive
                     },
+                    chapterRubberBandSnapProvider = {
+                        if (chapterSnapActive) chapterSnapRubberBand else null
+                    },
                 )
                 if (chapterSwapSnapshotVisible) {
                     Canvas(Modifier.fillMaxSize()) {
@@ -4009,6 +4058,7 @@ private fun ScrollPageStack(
     nativeGestureHandler: ((MotionEvent, Int, Int) -> Boolean)? = null,
     nativeBodyBridge: ReaderNativeBodyBridge,
     chapterRubberBandActiveProvider: () -> Boolean = { false },
+    chapterRubberBandSnapProvider: () -> ReaderChapterRubberBandSnap? = { null },
 ) {
     // 角色胶囊只跟主题（深浅模式切换），绝不跟正文/高亮样式取色
     val castColorArgb = LegadoTheme.colorScheme.onSurface.toArgb()
@@ -4034,6 +4084,9 @@ private fun ScrollPageStack(
     val latestExternalWindowRevision by rememberUpdatedState(externalWindowRevision)
     val latestNativeGestureHandler by rememberUpdatedState(nativeGestureHandler)
     val latestChapterRubberBandActiveProvider by rememberUpdatedState(chapterRubberBandActiveProvider)
+    val latestChapterRubberBandSnapProvider by rememberUpdatedState(
+        chapterRubberBandSnapProvider,
+    )
     val stablePageCache = remember { mutableMapOf<ReaderPageId, ReaderPage>() }
 
     fun stableScrollPage(source: ReaderPage): ReaderPage {
@@ -4304,6 +4357,9 @@ private fun ScrollPageStack(
             val gestureHandler = latestNativeGestureHandler
             view.setChapterRubberBandActiveProvider {
                 latestChapterRubberBandActiveProvider()
+            }
+            view.setChapterRubberBandSnapProvider {
+                latestChapterRubberBandSnapProvider()
             }
             view.setGestureHandler(
                 gestureHandler?.let { callback ->

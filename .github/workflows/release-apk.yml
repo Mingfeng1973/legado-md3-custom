@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v134
+      VERSION_TAG: v3.26.35-md3-zhcn-v135
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           chmod +x gradlew
           bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 22641
+          COMMIT_NUMBER: 22642
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
@@ -86,7 +86,8 @@ jobs:
             横屏注释窗尺寸优化、图片双击缩放均衡、页脚整书进度修正、
             CBETA OPDS 下载兼容修复、目录/书签/标记搜索简繁通搜、
             滑动参数按钮并入阅读按钮池、中文书籍竖排（古书）阅读、
-            阅读界面护眼模式（仿静读天下蓝光过滤）等改动。
+            阅读界面护眼模式（仿静读天下蓝光过滤）、
+            反向跨章切换时章末短尾页橡皮筋行距拉伸与跨章回弹动画修复等改动。
 
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}

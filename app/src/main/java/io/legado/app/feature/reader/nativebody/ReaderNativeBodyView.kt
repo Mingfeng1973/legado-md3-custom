@@ -19,12 +19,11 @@ import io.legado.app.feature.reader.core.model.ReaderElement
 import io.legado.app.feature.reader.core.model.ReaderPage
 import io.legado.app.feature.reader.core.model.ReaderPageWindow
 import io.legado.app.feature.reader.core.model.contentClipRect
-import io.legado.app.feature.reader.core.scroll.ReaderChapterBoundaryPolicy
 import io.legado.app.feature.reader.core.selection.ReaderSelection
 import io.legado.app.feature.reader.core.selection.mergeSelectionBounds
 import io.legado.app.feature.reader.drawScrollPageContent
 import io.legado.app.feature.reader.isSearchResult
-import io.legado.app.feature.reader.readerChapterEndBoundaryOffset
+import kotlin.math.abs
 
 internal data class ReaderNativeBodyPalette(
     val selectionColor: Color,
@@ -32,11 +31,6 @@ internal data class ReaderNativeBodyPalette(
     val solidBackground: Color?,
     val castColorArgb: Int,
     val castVariantArgb: Int,
-)
-
-private data class ChapterRubberBand(
-    val scaleY: Float,
-    val pivotY: Float,
 )
 
 /**
@@ -61,6 +55,7 @@ internal class ReaderNativeBodyView(
     private var imageProvider: (ReaderElement.Image) -> Bitmap? = { null }
     private var gestureHandler: ReaderNativeBodyGestureHandler? = null
     private var chapterRubberBandActiveProvider: () -> Boolean = { false }
+    private var chapterRubberBandSnapProvider: () -> ReaderChapterRubberBandSnap? = { null }
 
     init {
         isClickable = false
@@ -87,6 +82,15 @@ internal class ReaderNativeBodyView(
     /** 只有用户拖动/章边界回弹/跨章滑入期间才启用橡皮筋拉伸，定位跳转不算。 */
     fun setChapterRubberBandActiveProvider(provider: () -> Boolean) {
         chapterRubberBandActiveProvider = provider
+        invalidate()
+    }
+
+    /**
+     * 跨章滑入动画期间，绘制用的窗口已经切到目标章，不能再用新窗口的偏移推算越界量。
+     * 这里由宿主提供从真实视觉越界量开始单调衰减的值和章界方向；null 表示按当前拖动偏移计算。
+     */
+    fun setChapterRubberBandSnapProvider(provider: () -> ReaderChapterRubberBandSnap?) {
+        chapterRubberBandSnapProvider = provider
         invalidate()
     }
 
@@ -163,6 +167,16 @@ internal class ReaderNativeBodyView(
             }.orEmpty()
         }
         if (placements.isEmpty()) return
+        val rubberBand = if (verticalText) {
+            null
+        } else {
+            resolveChapterRubberBand(
+                window = pageWindow,
+                scrollOffsetPx = scrollOffsetPx,
+                active = chapterRubberBandActiveProvider(),
+                snap = chapterRubberBandSnapProvider(),
+            )
+        }
 
         // 竖排滚动：每页是横向堆叠的列带，不做整屏内容区裁剪（裁剪按纵向视口推导）；
         // 元素级可见性改由横向范围过滤，见下方 drawScrollPageContent 的 visibleLeft/Right。
@@ -198,10 +212,17 @@ internal class ReaderNativeBodyView(
                     } else {
                         emptyList()
                     }
-                    val rubberBand = if (verticalText) {
-                        ChapterRubberBand(1f, 0f)
+                    val pageRubberBand = rubberBand?.takeIf { it.appliesTo(page) }
+                    val pivotLocalY = pageRubberBand?.let {
+                        it.pivotScreenY - placement.topPx
+                    } ?: 0f
+                    val rubberMargin = if (pageRubberBand != null) {
+                        (pageRubberBand.scaleY - 1f) * maxOf(
+                            abs(pivotLocalY),
+                            abs(pivotLocalY - page.scrollExtentPx),
+                        )
                     } else {
-                        chapterRubberBand(page, pageWindow, scrollOffsetPx)
+                        0f
                     }
                     withTransform({
                         if (verticalText) {
@@ -209,11 +230,11 @@ internal class ReaderNativeBodyView(
                             translate(placement.topPx, 0f)
                         } else {
                             translate(0f, placement.topPx)
-                            if (rubberBand.scaleY != 1f) {
+                            if (pageRubberBand != null) {
                                 scale(
                                     scaleX = 1f,
-                                    scaleY = rubberBand.scaleY,
-                                    pivot = Offset(0f, rubberBand.pivotY),
+                                    scaleY = pageRubberBand.scaleY,
+                                    pivot = Offset(0f, pivotLocalY),
                                 )
                             }
                         }
@@ -230,9 +251,10 @@ internal class ReaderNativeBodyView(
                             imageProvider = imageProvider,
                             castColorArgb = currentPalette.castColorArgb,
                             castVariantArgb = currentPalette.castVariantArgb,
-                            visibleTopPx = -placement.topPx - ReaderNativeRenderPlan.VISIBLE_MARGIN_PX,
+                            visibleTopPx = -placement.topPx -
+                                ReaderNativeRenderPlan.VISIBLE_MARGIN_PX - rubberMargin,
                             visibleBottomPx = viewportHeight - placement.topPx +
-                                ReaderNativeRenderPlan.VISIBLE_MARGIN_PX,
+                                ReaderNativeRenderPlan.VISIBLE_MARGIN_PX + rubberMargin,
                             visibleLeftPx = if (verticalText) {
                                 -placement.topPx - ReaderNativeRenderPlan.VISIBLE_MARGIN_PX
                             } else Float.NEGATIVE_INFINITY,
@@ -247,43 +269,5 @@ internal class ReaderNativeBodyView(
         } finally {
             if (clip != null) canvas.restore()
         }
-    }
-
-    /**
-     * 章末/章首阻力时给当前页一点纵向”橡皮筋“拉伸：越被往外拉，行距越像被拉大。
-     * 拉伸系数只由越界量和实时 scrollOffset 推导，回弹动画归零后行距自然恢复。
-     */
-    private fun chapterRubberBand(
-        page: ReaderPage,
-        window: ReaderPageWindow?,
-        scrollOffsetPx: Float,
-    ): ChapterRubberBand {
-        if (!chapterRubberBandActiveProvider()) return ChapterRubberBand(1f, 0f)
-        val current = window?.current ?: return ChapterRubberBand(1f, 0f)
-        if (page.id != current.id || page.isPlaceholder) return ChapterRubberBand(1f, 0f)
-        val viewport = (page.contentBottomPx - page.contentTopPx).coerceAtLeast(1f)
-        val atChapterStart =
-            window.previous == null || window.previous?.id?.chapterIndex != page.id.chapterIndex
-        // 与手势层共用真实的章末阻力边界：本章最后一页较短时，页窗的下一槽仍可能是
-        // 本章末页而不是下一章，只比较 chapterIndex 会漏掉这种章末上拉。
-        val endBoundary = readerChapterEndBoundaryOffset(window, page, viewport)
-        val endOverscroll = if (!endBoundary.isNaN()) {
-            (endBoundary - scrollOffsetPx).coerceAtLeast(0f)
-        } else {
-            0f
-        }
-        val startOverscroll = if (atChapterStart) {
-            scrollOffsetPx.coerceAtLeast(0f)
-        } else {
-            0f
-        }
-        val overscroll = maxOf(endOverscroll, startOverscroll)
-        if (overscroll <= 0f) return ChapterRubberBand(1f, 0f)
-
-        val isChapterEnd = endOverscroll >= startOverscroll
-        return ChapterRubberBand(
-            scaleY = ReaderChapterBoundaryPolicy.rubberBandScale(overscroll, viewport),
-            pivotY = if (isChapterEnd) page.scrollExtentPx else 0f,
-        )
     }
 }
