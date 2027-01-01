@@ -85,7 +85,11 @@ private const val BASE_RENDER_SCALE = 1f
 private const val PREVIEW_RENDER_SCALE = 0.5f
 private const val QUICK_RENDER_SCALE = 0.25f
 private const val QUICK_PREFETCH_EXTRA_PAGES = 2
-private const val DETAIL_RENDER_SCALE = 1.25f
+// 细节块按屏幕 1:1 栅格化：绘制时不再放大，清晰度和 1.25 倍一样，但 PDFium 要
+// 栅格化的像素少 36%，抬手后那种"卡一下"的收尾抖动明显变轻。
+private const val DETAIL_RENDER_SCALE = 1f
+// 抬手后先让出这一帧，再做细节块栅格化，避免和收尾帧抢 CPU。
+private const val DETAIL_SETTLE_DELAY_MS = 90L
 // Thumbnails are 1/16 of a full page's pixels. Keep a wider ring than the full-page
 // cache so a page whose full bitmap was evicted still has something to draw when the
 // reader scrolls back up. Without this, normal downward reading pre-renders full pages
@@ -991,20 +995,37 @@ fun PdfContinuousReaderSurface(
             nativePdfBridge.invalidate()
             return@LaunchedEffect
         }
+        delay(DETAIL_SETTLE_DELAY_MS)
         val center = PdfContinuousGeometry.centerPage(layout, zoom, scroll, safeBounds)
             ?: return@LaunchedEffect
         val pageRect = PdfContinuousGeometry.pageScreenRect(center, layout, zoom, scroll, safeBounds)
-        val left = maxOf(pageRect.left, safeBounds.left)
-        val top = maxOf(pageRect.top, safeBounds.top)
-        val right = minOf(pageRect.right, safeBounds.right)
-        val bottom = minOf(pageRect.bottom, safeBounds.bottom)
-        if (right <= left || bottom <= top) return@LaunchedEffect
+        val visibleLeft = maxOf(pageRect.left, safeBounds.left)
+        val visibleTop = maxOf(pageRect.top, safeBounds.top)
+        val visibleRight = minOf(pageRect.right, safeBounds.right)
+        val visibleBottom = minOf(pageRect.bottom, safeBounds.bottom)
+        if (visibleRight <= visibleLeft || visibleBottom <= visibleTop) return@LaunchedEffect
+        // 放大后视口只占页面一小块，横向一拖清晰区就滑出屏幕。渲染区域往四周外扩
+        // DETAIL_OVERSCAN（视口比例），小幅平移仍落在清晰区内，不必反复重栅格化。
+        val overscanX = (visibleRight - visibleLeft) * PdfContinuousGeometry.DETAIL_OVERSCAN
+        val overscanY = (visibleBottom - visibleTop) * PdfContinuousGeometry.DETAIL_OVERSCAN
+        val left = (visibleLeft - overscanX).coerceAtLeast(pageRect.left)
+        val top = (visibleTop - overscanY).coerceAtLeast(pageRect.top)
+        val right = (visibleRight + overscanX).coerceAtMost(pageRect.right)
+        val bottom = (visibleBottom + overscanY).coerceAtMost(pageRect.bottom)
         val region = Rect(
             ((left - pageRect.left) / pageRect.width).coerceIn(0f, 1f),
             ((top - pageRect.top) / pageRect.height).coerceIn(0f, 1f),
             ((right - pageRect.left) / pageRect.width).coerceIn(0f, 1f),
             ((bottom - pageRect.top) / pageRect.height).coerceIn(0f, 1f),
         )
+        val existing = detailTile
+        if (existing != null && !existing.bitmap.isRecycled &&
+            existing.pageIndex == center && existing.widthPx == safeBounds.width &&
+            nearlySameRegion(existing.region, region)
+        ) {
+            // 位置几乎没变（点一下、轻微回弹），重新栅格化只是白烧一次 CPU。
+            return@LaunchedEffect
+        }
         val size = pageSizes.getOrNull(center) ?: return@LaunchedEffect
         if (size.width <= 0f || size.height <= 0f) return@LaunchedEffect
         val fullPageWidthPx = pageRect.width * DETAIL_RENDER_SCALE
@@ -1192,6 +1213,13 @@ fun PdfContinuousReaderSurface(
 
 private fun IntRange.expandToInclude(value: Int): IntRange =
     minOf(first, value)..maxOf(last, value)
+
+/** 细节块覆盖区域是否和上一次基本相同（按页内比例比较，容许 1% 抖动）。 */
+private fun nearlySameRegion(a: Rect, b: Rect, tolerance: Float = 0.01f): Boolean =
+    kotlin.math.abs(a.left - b.left) <= tolerance &&
+        kotlin.math.abs(a.top - b.top) <= tolerance &&
+        kotlin.math.abs(a.right - b.right) <= tolerance &&
+        kotlin.math.abs(a.bottom - b.bottom) <= tolerance
 
 /**
  * Recycle pages farthest from the current reading focus when the base bitmap cache grows

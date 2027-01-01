@@ -121,8 +121,38 @@ object PdfContinuousGeometry {
         if (pageIndex !in 0 until layout.pageCount || bounds.width <= 0f || bounds.height <= 0f) {
             return Rect.Zero
         }
+        return pageRectAtOrigin(
+            pageIndex = pageIndex,
+            layout = layout,
+            zoom = zoom,
+            origin = contentOriginFor(layout, zoom, scroll, bounds),
+            bounds = bounds,
+        )
+    }
+
+    /**
+     * 内容原点（页面列左上角在屏幕上的位置）。绘制一帧里所有可见页共用同一次计算结果，
+     * 缩放后可见页数变多时也不会把原点重算成每页一次。
+     */
+    fun contentOriginFor(
+        layout: Layout,
+        zoom: Float,
+        scroll: Offset,
+        bounds: Rect,
+    ): Offset = contentOrigin(layout, zoom.coerceIn(MIN_ZOOM, MAX_ZOOM), scroll, bounds)
+
+    /** 用已经算好的 [origin] 推导页面矩形，避免逐页重算原点。 */
+    fun pageRectAtOrigin(
+        pageIndex: Int,
+        layout: Layout,
+        zoom: Float,
+        origin: Offset,
+        bounds: Rect,
+    ): Rect {
+        if (pageIndex !in 0 until layout.pageCount || bounds.width <= 0f || bounds.height <= 0f) {
+            return Rect.Zero
+        }
         val z = zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
-        val origin = contentOrigin(layout, z, scroll, bounds)
         val pageWidth = bounds.width * z
         val top = origin.y + layout.tops[pageIndex] * z
         val bottom = origin.y + (layout.tops[pageIndex] + layout.heights[pageIndex]) * z
@@ -213,16 +243,35 @@ object PdfContinuousGeometry {
         val origin = contentOrigin(layout, z, scroll, bounds)
         val viewTopBase = (bounds.top - origin.y) / z
         val viewBottomBase = (bounds.bottom - origin.y) / z
-        var first = 0
-        while (first < layout.pageCount &&
-            layout.tops[first] + layout.heights[first] <= viewTopBase
-        ) {
-            first++
+        // 二分定位首个/最后一个可见页。原来的两端线性扫描在几百上千页的 PDF 里，
+        // 每帧要走过当前页之前的全部页（onDraw、预取循环里各调一次），放大后逐帧
+        // 平移时这部分开销会成倍放大，正是左右拖动发涩的来源之一。
+        val count = layout.pageCount
+        val lastBottom = layout.tops[count - 1] + layout.heights[count - 1]
+        if (lastBottom <= viewTopBase) return IntRange.EMPTY
+        if (layout.tops[0] >= viewBottomBase) return IntRange.EMPTY
+        var low = 0
+        var high = count - 1
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (layout.tops[mid] + layout.heights[mid] <= viewTopBase) {
+                low = mid + 1
+            } else {
+                high = mid
+            }
         }
-        var last = layout.pageCount - 1
-        while (last >= 0 && layout.tops[last] >= viewBottomBase) {
-            last--
+        val first = low
+        low = 0
+        high = count - 1
+        while (low < high) {
+            val mid = (low + high + 1) ushr 1
+            if (layout.tops[mid] < viewBottomBase) {
+                low = mid
+            } else {
+                high = mid - 1
+            }
         }
+        val last = low
         if (first > last) return IntRange.EMPTY
         val from = (first - extraPages.coerceAtLeast(0)).coerceAtLeast(0)
         val to = (last + extraPages.coerceAtLeast(0)).coerceAtMost(layout.pageCount - 1)

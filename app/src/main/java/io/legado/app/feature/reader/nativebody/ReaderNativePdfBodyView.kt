@@ -48,6 +48,7 @@ internal class ReaderNativePdfBodyView(context: Context) : View(context) {
     }
     private val pageDst = RectF()
     private val detailDst = RectF()
+    private val tileBounds = RectF()
 
     init {
         isClickable = false
@@ -114,6 +115,31 @@ internal class ReaderNativePdfBodyView(context: Context) : View(context) {
         val zoom = zoomProvider?.invoke() ?: 1f
         val scroll = scrollProvider?.invoke() ?: Offset.Zero
         val cacheWidth = cacheWidthProvider?.invoke() ?: 0f
+        // 一帧只求一次内容原点：缩放后每页都重算原点会让绘制开销随可见页数翻倍。
+        val origin = PdfContinuousGeometry.contentOriginFor(layout, zoom, scroll, bounds)
+
+        // 细节块的屏幕位置先算出来：既用于最后覆盖绘制，也用于判断基础位图是否还需要画。
+        val tile = detailTileProvider?.invoke()?.takeIf {
+            !it.bitmap.isRecycled && it.widthPx == bounds.width
+        }
+        tileBounds.setEmpty()
+        if (tile != null) {
+            val tilePageRect = PdfContinuousGeometry.pageRectAtOrigin(
+                pageIndex = tile.pageIndex,
+                layout = layout,
+                zoom = zoom,
+                origin = origin,
+                bounds = bounds,
+            )
+            if (tilePageRect.width > 0f && tilePageRect.height > 0f) {
+                tileBounds.set(
+                    tilePageRect.left + tilePageRect.width * tile.region.left,
+                    tilePageRect.top + tilePageRect.height * tile.region.top,
+                    tilePageRect.left + tilePageRect.width * tile.region.right,
+                    tilePageRect.top + tilePageRect.height * tile.region.bottom,
+                )
+            }
+        }
 
         if (cacheWidth == bounds.width) {
             val visible = PdfContinuousGeometry.visiblePages(
@@ -125,14 +151,28 @@ internal class ReaderNativePdfBodyView(context: Context) : View(context) {
             )
             if (!visible.isEmpty()) {
                 for (index in visible) {
-                    val rect = PdfContinuousGeometry.pageScreenRect(
+                    val rect = PdfContinuousGeometry.pageRectAtOrigin(
                         pageIndex = index,
                         layout = layout,
                         zoom = zoom,
-                        scroll = scroll,
+                        origin = origin,
                         bounds = bounds,
                     )
                     if (rect.width <= 0f || rect.height <= 0f) continue
+                    if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue
+                    // 放大后细节块经常完整盖住当前页可见部分。这时再画一遍整页基础
+                    // 位图纯属重复填充，横向拖动时这段 overdraw 直接吃掉一帧预算。
+                    if (tile != null && index == tile.pageIndex && !tileBounds.isEmpty) {
+                        val visibleLeft = maxOf(rect.left, bounds.left)
+                        val visibleTop = maxOf(rect.top, bounds.top)
+                        val visibleRight = minOf(rect.right, bounds.right)
+                        val visibleBottom = minOf(rect.bottom, bounds.bottom)
+                        if (tileBounds.left <= visibleLeft && tileBounds.top <= visibleTop &&
+                            tileBounds.right >= visibleRight && tileBounds.bottom >= visibleBottom
+                        ) {
+                            continue
+                        }
+                    }
                     val left = rect.left.roundToInt()
                     val top = rect.top.roundToInt()
                     val right = rect.right.roundToInt().coerceAtLeast(left + 1)
@@ -149,24 +189,11 @@ internal class ReaderNativePdfBodyView(context: Context) : View(context) {
             }
         }
 
-        val tile = detailTileProvider?.invoke() ?: return
-        if (tile.bitmap.isRecycled || tile.widthPx != bounds.width) return
-        val pageRect = PdfContinuousGeometry.pageScreenRect(
-            pageIndex = tile.pageIndex,
-            layout = layout,
-            zoom = zoom,
-            scroll = scroll,
-            bounds = bounds,
-        )
-        if (pageRect.width <= 0f || pageRect.height <= 0f) return
-        val left = pageRect.left + pageRect.width * tile.region.left
-        val top = pageRect.top + pageRect.height * tile.region.top
-        val right = pageRect.left + pageRect.width * tile.region.right
-        val bottom = pageRect.top + pageRect.height * tile.region.bottom
-        val leftPx = left.roundToInt()
-        val topPx = top.roundToInt()
-        val rightPx = right.roundToInt().coerceAtLeast(leftPx + 1)
-        val bottomPx = bottom.roundToInt().coerceAtLeast(topPx + 1)
+        if (tile == null || tileBounds.isEmpty) return
+        val leftPx = tileBounds.left.roundToInt()
+        val topPx = tileBounds.top.roundToInt()
+        val rightPx = tileBounds.right.roundToInt().coerceAtLeast(leftPx + 1)
+        val bottomPx = tileBounds.bottom.roundToInt().coerceAtLeast(topPx + 1)
         detailDst.set(leftPx.toFloat(), topPx.toFloat(), rightPx.toFloat(), bottomPx.toFloat())
         canvas.drawBitmap(tile.bitmap, null, detailDst, detailPaint)
     }

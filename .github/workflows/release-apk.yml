@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v140
+      VERSION_TAG: v3.26.35-md3-zhcn-v141
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           chmod +x gradlew
           bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 22652
+          COMMIT_NUMBER: 22653
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
@@ -91,8 +91,8 @@ jobs:
             反向跨章切换时章末短尾页橡皮筋行距拉伸与跨章回弹动画修复、
             PDF 连续滚动滑动跨页卡顿修复（页码改在滚动停稳后提交）、
             锁定左右滑动时双指缩放仍以双指中心为锚点、
-            横屏下滑动参数面板双列紧凑布局并支持滚动（底部参数不再被裁掉）、
-            滑动参数面板去掉说明小字等改动。
+            缩放后左右滑动的帧开销优化：细节块按屏幕 1:1 栅格化并外扩渲染、
+            可见页判定改二分、每帧只算一次内容原点、细节块覆盖区域不再重复叠画基础位图。
 
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}
