@@ -83,7 +83,6 @@ fun FlingTuningPanel() {
                 ) {
                     Column(Modifier.weight(1f)) {
                         draft.EnableRow()
-                        draft.HintText()
                         draft.GainSlider()
                         draft.MinSpeedSlider()
                         draft.MaxSpeedSlider()
@@ -99,7 +98,6 @@ fun FlingTuningPanel() {
                 }
             } else {
                 draft.EnableRow()
-                draft.HintText()
                 draft.GainSlider()
                 draft.MinSpeedSlider()
                 draft.MaxSpeedSlider()
@@ -153,15 +151,6 @@ private fun FlingTuningDraft.EnableRow() {
                 .padding(4.dp),
         )
     }
-}
-
-@Composable
-private fun FlingTuningDraft.HintText() {
-    AppText(
-        "PDF 始终使用下面参数；电子书仅在开启时使用",
-        color = Color(0xFF6B6B6B),
-        fontSize = 10.sp,
-    )
 }
 
 @Composable
