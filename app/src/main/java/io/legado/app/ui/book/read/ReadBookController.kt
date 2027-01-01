@@ -554,6 +554,8 @@ class ReadBookController(
     private var targetPageFormed = false
     private var directReaderPageIndex: Int? = null
     private var composePdfProgressJob: Job? = null
+    /** composePdfProgressJob 当前是否是延迟执行的 PDF 跨章切换任务。 */
+    private var pendingPdfChapterCommit = false
     private val menuMutex = Mutex()
     @Volatile
     private var cachedActionMenuItems: List<ActionMenuItem>? = null
@@ -2107,6 +2109,19 @@ class ReadBookController(
         onScreenOffTimerStart?.invoke() ?: screenOffTimerStartInternal()
     }
 
+    /**
+     * PDF 连续滚动每次开始新手势时调用：取消上一次停稳后排队、但还没执行的跨章切换。
+     * 若用户又滑动起来，不能在这次滑动中途清章重排；等本次停稳后会再次上报最终页并重排调度。
+     */
+    fun onPdfReaderInteraction() {
+        if (pendingPdfChapterCommit) {
+            composePdfProgressJob?.cancel()
+            composePdfProgressJob = null
+            pendingPdfChapterCommit = false
+        }
+        screenOffTimerStart()
+    }
+
     override fun upSystemUiVisibility() {
         val state = viewModel.uiState.value
         upSystemUiVisibility(isInMultiWindowModeCompat, !state.menuVisible)
@@ -3425,6 +3440,7 @@ class ReadBookController(
             }
             if (match == directReaderPageIndex) return
             composePdfProgressJob?.cancel()
+            pendingPdfChapterCommit = false
             directReaderPageIndex = match
             commitManualReaderPage(match)
             publishDirectReaderWindow(match)
@@ -3451,6 +3467,7 @@ class ReadBookController(
         ReadBook.updateReadingPosition(position, publish = false)
         pageChanged = true
         composePdfProgressJob?.cancel()
+        pendingPdfChapterCommit = false
         composePdfProgressJob = activity.lifecycleScope.launch {
             delay(300)
             ReadBook.onComposeManualPageCommitted()
@@ -3461,15 +3478,26 @@ class ReadBookController(
     /**
      * 延迟到 PDF 滚动停稳后再执行跨章切换。连续滚动跨多章时，后一次页面变化会
      * cancel 并重建本 job，只保留最后一章；立即切换会在滚动帧里同步清章/重排版，
-     * 导致页面交界处掉帧。
+     * 导致页面交界处掉帧。停稳后若用户又按下/开始滑动，[onPdfReaderInteraction]
+     * 会取消这个待执行任务，避免在新生效的手势中途切章。
      */
     private fun schedulePdfChapterCommit(block: () -> Unit) {
         composePdfProgressJob?.cancel()
-        composePdfProgressJob = activity.lifecycleScope.launch {
-            delay(PDF_CHAPTER_COMMIT_SETTLE_MS)
-            block()
-            composePdfProgressJob = null
+        pendingPdfChapterCommit = true
+        val job = activity.lifecycleScope.launch {
+            try {
+                delay(PDF_CHAPTER_COMMIT_SETTLE_MS)
+                block()
+            } finally {
+                // 只有自己仍是当前任务时才清标记：被新任务替换/取消时旧协程的 finally
+                // 可能晚于新任务启动，不能把新任务的 pending 状态清掉。
+                if (composePdfProgressJob === coroutineContext[Job]) {
+                    composePdfProgressJob = null
+                    pendingPdfChapterCommit = false
+                }
+            }
         }
+        composePdfProgressJob = job
     }
 
 

@@ -824,7 +824,7 @@ fun ReadBookRouteScreen(
                                 else -> controller.onComposeTapAction(action)
                             }
                         },
-                        onInteraction = controller::screenOffTimerStart,
+                        onInteraction = controller::onPdfReaderInteraction,
                         edgeBrightnessEnabled = edgeBrightnessAvailable,
                         onBrightnessStart = beginEdgeBrightness,
                         onBrightnessPreview = host::previewBrightness,

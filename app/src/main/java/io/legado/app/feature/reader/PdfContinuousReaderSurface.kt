@@ -93,6 +93,10 @@ private const val DETAIL_RENDER_SCALE = 1.25f
 private const val MAX_PREVIEW_CACHED_PAGES = 48
 private const val CACHE_KEEP_RADIUS = 2
 private const val PREFETCH_IDLE_DELAY_MS = 48L
+// Page callbacks drive host progress persistence and page-window publication. Reporting
+// them during a drag or fling makes the host recompose on every page boundary, so wait
+// for the gesture/motion to settle before committing the final page.
+private const val PAGE_REPORT_SETTLE_MS = 120L
 // A host pageIndex change that is not user navigation (menu/TOC/progress) can be a
 // transient window while the host re-paginates an adjacent PDF chapter. Require the
 // requested page to stay stable before treating it as a jump target.
@@ -1029,16 +1033,37 @@ fun PdfContinuousReaderSurface(
     // `val currentPage by derivedStateOf { ... }` + `LaunchedEffect(currentPage)`：
     // 后者把 currentPage 当作组合 key 读取，页面交界每经过一次阅读线（0.25 高度）
     // 就会让整个阅读面重组一次，恰好落在滚动帧里，就是"交界处卡一下"。
-    // snapshotFlow 在组合外观察，只把真正的页变化交给这个 effect，不触发重组。
+    // snapshotFlow 在组合外观察，并且只在手指/惯性都停稳后才把最终页交给宿主：
+    // 宿主收到 onPageChanged 会提交进度并发布页窗口（整屏重组），若在拖动中按
+    // 120ms 去抖上报，慢速跨页仍会每一页触发一次宿主重组，正是跨页卡顿的来源。
     LaunchedEffect(layout, safeBounds) {
-        snapshotFlow { PdfContinuousGeometry.currentPage(layout, zoom, scroll, safeBounds) }
+        snapshotFlow {
+            // 读 renderTick：onSettled() 会自增它，保证惯性/动画结束那一刻重新求值。
+            renderTick
+            if (!hasHostPage || !anchorReady || userInteracting ||
+                motionJob.value?.isActive == true
+            ) {
+                null
+            } else {
+                PdfContinuousGeometry.currentPage(layout, zoom, scroll, safeBounds)
+            }
+        }
             .filterNotNull()
             .distinctUntilChanged()
             .collect { page ->
-                if (!hasHostPage || !anchorReady || page == lastReportedCenter) return@collect
-                // Coalesce fast fling page crossings into the page where the viewport settles;
-                // a changed page cancels this collect body and starts the poll for the new page.
-                delay(120)
+                if (page == lastReportedCenter) return@collect
+                // 手势可能在上一次快照之后立刻重新开始；再确认一次停稳和最终页一致
+                // 才上报，避免把中途掠过的页写进宿主窗口。
+                delay(PAGE_REPORT_SETTLE_MS)
+                if (!hasHostPage || !anchorReady || userInteracting ||
+                    motionJob.value?.isActive == true
+                ) {
+                    return@collect
+                }
+                val settledPage = PdfContinuousGeometry.currentPage(
+                    layout, zoom, scroll, safeBounds,
+                ) ?: return@collect
+                if (settledPage != page || page == lastReportedCenter) return@collect
                 lastReportedCenter = page
                 val nowMs = android.os.SystemClock.uptimeMillis()
                 recentlyReported[page] = nowMs
