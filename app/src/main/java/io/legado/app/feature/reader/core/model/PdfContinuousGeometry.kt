@@ -3,6 +3,7 @@ package io.legado.app.feature.reader.core.model
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import kotlin.math.ceil
 
 /**
  * 连续 PDF 画布的纯几何：整份文档是一列同宽页面，共享缩放与上下/左右滚动位置。
@@ -15,7 +16,6 @@ object PdfContinuousGeometry {
     const val DOUBLE_TAP_ZOOM = 3f
     const val DEFAULT_PAGE_ASPECT = 1.4142135f
     const val PAGE_GAP_PX = 2f
-    const val DETAIL_OVERSCAN = 0.15f
     /** Pages prefetched on each side of the visible range to hide render latency. */
     const val PREFETCH_EXTRA_PAGES = 3
     /** A light flick should still coast a useful distance: amplify raw lift velocity. */
@@ -26,6 +26,9 @@ object PdfContinuousGeometry {
     const val MAX_FLING_SPEED = 12000f
     /** Reading focus line: 25% into the viewport from the content top edge. */
     const val READING_LINE_FRACTION = 0.25f
+    /** 高清瓦片的网格上限，避免极端放大时把一页切成过多小块。 */
+    const val MAX_TILE_COLS = 8
+    const val MAX_TILE_ROWS = 12
 
     data class Layout(
         val tops: FloatArray,
@@ -157,6 +160,24 @@ object PdfContinuousGeometry {
         val top = origin.y + layout.tops[pageIndex] * z
         val bottom = origin.y + (layout.tops[pageIndex] + layout.heights[pageIndex]) * z
         return Rect(origin.x, top, origin.x + pageWidth, bottom)
+    }
+
+    /**
+     * 一页切成多少块高清瓦片：目标是把每块做成约 [divisions] 分之一屏大小，
+     * 这样拖动时复用的粒度足够细，单块栅格化也只占几毫秒。结果只由屏幕上的
+     * 页面矩形决定，绘制侧和渲染侧用同一个函数算出的网格必然一致。
+     */
+    fun tileGrid(pageRect: Rect, bounds: Rect, divisions: Float = 2f): Pair<Int, Int> {
+        if (pageRect.width <= 0f || pageRect.height <= 0f ||
+            bounds.width <= 0f || bounds.height <= 0f
+        ) {
+            return 1 to 1
+        }
+        val cellW = (bounds.width / divisions).coerceAtLeast(1f)
+        val cellH = (bounds.height / divisions).coerceAtLeast(1f)
+        val cols = ceil(pageRect.width / cellW).toInt().coerceIn(1, MAX_TILE_COLS)
+        val rows = ceil(pageRect.height / cellH).toInt().coerceIn(1, MAX_TILE_ROWS)
+        return cols to rows
     }
 
     /** Point on the page column (in zoom-1 base pixels) under a screen point. */

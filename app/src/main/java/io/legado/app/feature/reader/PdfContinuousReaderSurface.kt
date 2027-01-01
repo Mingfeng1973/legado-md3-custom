@@ -65,7 +65,7 @@ import io.legado.app.feature.reader.nativebody.ReaderNativePdfBodyView
 import io.legado.app.feature.reader.nativebody.ReaderNativePdfBridge
 import io.legado.app.feature.reader.nativebody.ReaderNativePdfGestureController
 import io.legado.app.feature.reader.nativebody.ReaderNativePdfGestureHost
-import io.legado.app.feature.reader.nativebody.ReaderNativePdfTile
+import io.legado.app.feature.reader.nativebody.ReaderNativePdfTileKey
 import io.legado.app.model.localBook.PdfPageRenderer
 import io.legado.app.ui.widget.components.text.AppText
 import kotlinx.coroutines.CoroutineScope
@@ -85,11 +85,16 @@ private const val BASE_RENDER_SCALE = 1f
 private const val PREVIEW_RENDER_SCALE = 0.5f
 private const val QUICK_RENDER_SCALE = 0.25f
 private const val QUICK_PREFETCH_EXTRA_PAGES = 2
-// 细节块按屏幕 1:1 栅格化：绘制时不再放大，清晰度和 1.25 倍一样，但 PDFium 要
-// 栅格化的像素少 36%，抬手后那种"卡一下"的收尾抖动明显变轻。
-private const val DETAIL_RENDER_SCALE = 1f
-// 抬手后先让出这一帧，再做细节块栅格化，避免和收尾帧抢 CPU。
-private const val DETAIL_SETTLE_DELAY_MS = 90L
+// 高清瓦片按屏幕 1:1 栅格化：块只有半屏大小，单块栅格化几毫秒，拖动中也能补画。
+private const val TILE_RENDER_SCALE = 1f
+// 视口外扩这么多（屏幕宽高的比例）一起预渲染，拖动时先命中已有的块。
+private const val TILE_PREFETCH_RING = 0.25f
+// 瓦片缓存预算：只保留视口附近的块，离开视口最远的先回收。
+private const val TILE_CACHE_BUDGET_BYTES = 48L * 1024 * 1024
+// 单块像素上限，避免极端放大时超出 GPU 纹理尺寸。
+private const val MAX_TILE_PIXELS = 1600
+// 补块节流：每画好一块让出这么久，拖动时补画也不会把 IO 线程占满。
+private const val TILE_RENDER_PACE_MS = 24L
 // Thumbnails are 1/16 of a full page's pixels. Keep a wider ring than the full-page
 // cache so a page whose full bitmap was evicted still has something to draw when the
 // reader scrolls back up. Without this, normal downward reading pre-renders full pages
@@ -233,7 +238,12 @@ fun PdfContinuousReaderSurface(
             MAX_BASE_CACHE_BUDGET_BYTES,
         )
     }
-    var detailTile by remember(book.bookUrl) { mutableStateOf<ReaderNativePdfTile?>(null) }
+    // 高清瓦片缓存：一页按固定网格切成小块，拖动时已渲染的块原地复用，缺的块异步补齐。
+    // 这是"放大后左右滑动发涩"的根因修复：单张跟视口走的细节块会随平移整体漂移，
+    // 只能等抬手才重画；瓦片按页坐标固定，平移时画面不会出现移动的清晰/模糊分界。
+    val pdfTileCache = remember(book.bookUrl) {
+        mutableMapOf<ReaderNativePdfTileKey, Bitmap>()
+    }
     // Declared before the measurement/rendering workers and the host-anchor effect so
     // they can consult whether the reader is currently moving.
     val animationScope = rememberCoroutineScope()
@@ -379,8 +389,7 @@ fun PdfContinuousReaderSurface(
             baseCache.clear()
             previewCache.values.forEach { runCatching { it.recycle() } }
             previewCache.clear()
-            detailTile?.bitmap?.let { runCatching { it.recycle() } }
-            detailTile = null
+            clearPdfTiles(pdfTileCache)
         }
     }
 
@@ -798,8 +807,7 @@ fun PdfContinuousReaderSurface(
             baseCache.clear()
             previewCache.values.forEach { runCatching { it.recycle() } }
             previewCache.clear()
-            detailTile?.bitmap?.let { runCatching { it.recycle() } }
-            detailTile = null
+            clearPdfTiles(pdfTileCache)
             cacheWidthPx = safeBounds.width
             hasDrawableContent = false
             nativePdfBridge.invalidate()
@@ -983,71 +991,67 @@ fun PdfContinuousReaderSurface(
         }
     }
 
-    // High-resolution detail tile for the visible part of the centered page. Keyed by
-    // renderTick (gesture end) rather than zoom/scroll, so it never competes with gestures.
-    LaunchedEffect(renderer, layout, safeBounds, renderTick) {
+    // 高清瓦片调度：常驻协程，按"离视口中心最近优先"补画缺少的块。块只有半屏大小，
+    // 单块栅格化几毫秒，所以拖动中也允许补画——已画好的块不重新渲染，画面不会跳动；
+    // 新露出的区域最多晚一两帧变清晰，始终有整页基础位图兜底。
+    // 不把 layout 放进 key：页面尺寸后台测量期间 layout 会成批重建，带上它会不停
+    // 打断正在栅格化的块。循环里每次都读 latestLayout.value 即可。
+    LaunchedEffect(renderer, safeBounds, anchorReady) {
         val current = renderer ?: return@LaunchedEffect
-        if (zoom <= PdfContinuousGeometry.MIN_ZOOM + 0.01f ||
-            layout.pageCount == 0 || safeBounds.width <= 0f
-        ) {
-            detailTile?.bitmap?.let { runCatching { it.recycle() } }
-            detailTile = null
-            nativePdfBridge.invalidate()
-            return@LaunchedEffect
+        if (safeBounds.width <= 0f || safeBounds.height <= 0f) return@LaunchedEffect
+        if (!anchorReady) return@LaunchedEffect
+        while (currentCoroutineContext().isActive) {
+            val layoutNow = latestLayout.value
+            if (layoutNow.pageCount == 0) {
+                delay(PREFETCH_IDLE_DELAY_MS)
+                continue
+            }
+            val zoomNow = zoom
+            if (zoomNow <= PdfContinuousGeometry.MIN_ZOOM + 0.01f) {
+                if (pdfTileCache.isNotEmpty()) {
+                    clearPdfTiles(pdfTileCache)
+                    nativePdfBridge.invalidate()
+                }
+                snapshotFlow { zoom }.first { it > PdfContinuousGeometry.MIN_ZOOM + 0.01f }
+                continue
+            }
+            val scrollNow = scroll
+            val rendered = renderNextPdfTile(
+                renderer = current,
+                layout = layoutNow,
+                zoom = zoomNow,
+                scroll = scrollNow,
+                bounds = safeBounds,
+                cache = pdfTileCache,
+                pageSizes = pageSizes,
+                // 缓存接近预算上限时只补视口内的块，避免"补了又被回收"的空转。
+                allowPrefetch = pdfTileBytes(pdfTileCache) <
+                    TILE_CACHE_BUDGET_BYTES * 8 / 10,
+            )
+            if (rendered) {
+                nativePdfBridge.invalidate()
+                trimPdfTiles(
+                    cache = pdfTileCache,
+                    layout = layoutNow,
+                    zoom = zoomNow,
+                    scroll = scrollNow,
+                    bounds = safeBounds,
+                )
+                // 拖动中也要补块，但别把 IO 线程占满：每画好一块让出一点时间。
+                delay(TILE_RENDER_PACE_MS)
+                continue
+            }
+            // 视口范围内的块都齐了：等视口、缩放、页面尺寸或页数变化，不做空转。
+            // 页面尺寸必须算进等待条件：刚打开文档就双击放大时，页宽还没测出来，
+            // 只在视口变化时才唤醒会让瓦片一直不出现。
+            val sizesNow = pageSizes
+            val pageCountNow = layoutNow.pageCount
+            snapshotFlow { Triple(zoom, scroll, pageSizes) }
+                .first {
+                    it.first != zoomNow || it.second != scrollNow ||
+                        it.third !== sizesNow || latestLayout.value.pageCount != pageCountNow
+                }
         }
-        delay(DETAIL_SETTLE_DELAY_MS)
-        val center = PdfContinuousGeometry.centerPage(layout, zoom, scroll, safeBounds)
-            ?: return@LaunchedEffect
-        val pageRect = PdfContinuousGeometry.pageScreenRect(center, layout, zoom, scroll, safeBounds)
-        val visibleLeft = maxOf(pageRect.left, safeBounds.left)
-        val visibleTop = maxOf(pageRect.top, safeBounds.top)
-        val visibleRight = minOf(pageRect.right, safeBounds.right)
-        val visibleBottom = minOf(pageRect.bottom, safeBounds.bottom)
-        if (visibleRight <= visibleLeft || visibleBottom <= visibleTop) return@LaunchedEffect
-        // 放大后视口只占页面一小块，横向一拖清晰区就滑出屏幕。渲染区域往四周外扩
-        // DETAIL_OVERSCAN（视口比例），小幅平移仍落在清晰区内，不必反复重栅格化。
-        val overscanX = (visibleRight - visibleLeft) * PdfContinuousGeometry.DETAIL_OVERSCAN
-        val overscanY = (visibleBottom - visibleTop) * PdfContinuousGeometry.DETAIL_OVERSCAN
-        val left = (visibleLeft - overscanX).coerceAtLeast(pageRect.left)
-        val top = (visibleTop - overscanY).coerceAtLeast(pageRect.top)
-        val right = (visibleRight + overscanX).coerceAtMost(pageRect.right)
-        val bottom = (visibleBottom + overscanY).coerceAtMost(pageRect.bottom)
-        val region = Rect(
-            ((left - pageRect.left) / pageRect.width).coerceIn(0f, 1f),
-            ((top - pageRect.top) / pageRect.height).coerceIn(0f, 1f),
-            ((right - pageRect.left) / pageRect.width).coerceIn(0f, 1f),
-            ((bottom - pageRect.top) / pageRect.height).coerceIn(0f, 1f),
-        )
-        val existing = detailTile
-        if (existing != null && !existing.bitmap.isRecycled &&
-            existing.pageIndex == center && existing.widthPx == safeBounds.width &&
-            nearlySameRegion(existing.region, region)
-        ) {
-            // 位置几乎没变（点一下、轻微回弹），重新栅格化只是白烧一次 CPU。
-            return@LaunchedEffect
-        }
-        val size = pageSizes.getOrNull(center) ?: return@LaunchedEffect
-        if (size.width <= 0f || size.height <= 0f) return@LaunchedEffect
-        val fullPageWidthPx = pageRect.width * DETAIL_RENDER_SCALE
-        val fullPageHeightPx = pageRect.height * DETAIL_RENDER_SCALE
-        val outWidth = (fullPageWidthPx * region.width).roundToInt().coerceAtLeast(1)
-        val outHeight = (fullPageHeightPx * region.height).roundToInt().coerceAtLeast(1)
-        val bitmap = renderRegionSafely(
-            renderer = current,
-            pageIndex = center,
-            region = RectF(
-                region.left * size.width,
-                region.top * size.height,
-                region.right * size.width,
-                region.bottom * size.height,
-            ),
-            outWidth = outWidth,
-            outHeight = outHeight,
-        ) ?: return@LaunchedEffect
-        detailTile?.bitmap?.let { runCatching { it.recycle() } }
-        detailTile = ReaderNativePdfTile(bitmap, center, region, safeBounds.width)
-        hasDrawableContent = true
-        nativePdfBridge.invalidate()
     }
 
     // 观察"阅读线下的当前页"必须在副作用里做，绝不能写成
@@ -1131,7 +1135,7 @@ fun PdfContinuousReaderSurface(
                         pageBitmapProvider = { index ->
                             baseCache[index] ?: previewCache[index]
                         },
-                        detailTileProvider = { detailTile },
+                        tileBitmapProvider = { key -> pdfTileCache[key] },
                     )
                     view.setGestureHandler(pdfGestureHandler)
                 },
@@ -1214,12 +1218,6 @@ fun PdfContinuousReaderSurface(
 private fun IntRange.expandToInclude(value: Int): IntRange =
     minOf(first, value)..maxOf(last, value)
 
-/** 细节块覆盖区域是否和上一次基本相同（按页内比例比较，容许 1% 抖动）。 */
-private fun nearlySameRegion(a: Rect, b: Rect, tolerance: Float = 0.01f): Boolean =
-    kotlin.math.abs(a.left - b.left) <= tolerance &&
-        kotlin.math.abs(a.top - b.top) <= tolerance &&
-        kotlin.math.abs(a.right - b.right) <= tolerance &&
-        kotlin.math.abs(a.bottom - b.bottom) <= tolerance
 
 /**
  * Recycle pages farthest from the current reading focus when the base bitmap cache grows
@@ -1241,6 +1239,139 @@ private fun trimBaseCache(
         .sortedByDescending { kotlin.math.abs(it - focus) }
     for (key in victims) {
         if (totalBytes <= budgetBytes) break
+        val bitmap = cache.remove(key) ?: continue
+        totalBytes -= if (bitmap.isRecycled) 0L else bitmap.allocationByteCount.toLong()
+        runCatching { bitmap.recycle() }
+    }
+}
+
+private fun pdfTileBytes(cache: Map<ReaderNativePdfTileKey, Bitmap>): Long =
+    cache.values.sumOf { if (it.isRecycled) 0L else it.allocationByteCount.toLong() }
+
+private fun clearPdfTiles(cache: MutableMap<ReaderNativePdfTileKey, Bitmap>) {
+    cache.values.forEach { runCatching { it.recycle() } }
+    cache.clear()
+}
+
+/**
+ * 挑一块"离视口中心最近、还没渲染"的高清瓦片并栅格化，返回 true 表示画好了一块。
+ * 网格由 [PdfContinuousGeometry.tileGrid] 统一给出，绘制侧调用同一函数，键必然对得上。
+ */
+private suspend fun renderNextPdfTile(
+    renderer: PdfPageRenderer,
+    layout: PdfContinuousGeometry.Layout,
+    zoom: Float,
+    scroll: Offset,
+    bounds: Rect,
+    cache: MutableMap<ReaderNativePdfTileKey, Bitmap>,
+    pageSizes: Array<PdfPageRenderer.SizeF?>,
+    allowPrefetch: Boolean,
+): Boolean {
+    val pages = PdfContinuousGeometry.visiblePages(layout, zoom, scroll, bounds, extraPages = 1)
+    if (pages.isEmpty()) return false
+    val ringX = if (allowPrefetch) bounds.width * TILE_PREFETCH_RING else 0f
+    val ringY = if (allowPrefetch) bounds.height * TILE_PREFETCH_RING else 0f
+    val prefetchLeft = bounds.left - ringX
+    val prefetchTop = bounds.top - ringY
+    val prefetchRight = bounds.right + ringX
+    val prefetchBottom = bounds.bottom + ringY
+    val centerX = bounds.left + bounds.width / 2f
+    val centerY = bounds.top + bounds.height / 2f
+    var bestKey: ReaderNativePdfTileKey? = null
+    var bestRegion = RectF()
+    var bestOutWidth = 0
+    var bestOutHeight = 0
+    var bestScore = Float.MAX_VALUE
+    for (index in pages) {
+        val size = pageSizes.getOrNull(index) ?: continue
+        if (size.width <= 0f || size.height <= 0f) continue
+        val pageRect = PdfContinuousGeometry.pageScreenRect(index, layout, zoom, scroll, bounds)
+        if (pageRect.width <= 0f || pageRect.height <= 0f) continue
+        val grid = PdfContinuousGeometry.tileGrid(pageRect, bounds)
+        val cols = grid.first
+        val rows = grid.second
+        val cellWidth = pageRect.width / cols
+        val cellHeight = pageRect.height / rows
+        for (row in 0 until rows) {
+            val cellTop = pageRect.top + cellHeight * row
+            if (cellTop + cellHeight <= prefetchTop || cellTop >= prefetchBottom) continue
+            for (col in 0 until cols) {
+                val cellLeft = pageRect.left + cellWidth * col
+                if (cellLeft + cellWidth <= prefetchLeft || cellLeft >= prefetchRight) continue
+                val key = ReaderNativePdfTileKey(index, cols, rows, row, col)
+                val cached = cache[key]
+                if (cached != null && !cached.isRecycled) continue
+                val score = kotlin.math.abs(cellLeft + cellWidth / 2f - centerX) +
+                    kotlin.math.abs(cellTop + cellHeight / 2f - centerY)
+                if (score >= bestScore) continue
+                bestScore = score
+                bestKey = key
+                bestRegion = RectF(
+                    col * size.width / cols,
+                    row * size.height / rows,
+                    (col + 1) * size.width / cols,
+                    (row + 1) * size.height / rows,
+                )
+                bestOutWidth = (cellWidth * TILE_RENDER_SCALE).roundToInt()
+                    .coerceIn(1, MAX_TILE_PIXELS)
+                bestOutHeight = (cellHeight * TILE_RENDER_SCALE).roundToInt()
+                    .coerceIn(1, MAX_TILE_PIXELS)
+            }
+        }
+    }
+    val key = bestKey ?: return false
+    val bitmap = renderRegionSafely(
+        renderer = renderer,
+        pageIndex = key.page,
+        region = bestRegion,
+        outWidth = bestOutWidth,
+        outHeight = bestOutHeight,
+    ) ?: return false
+    cache[key] = bitmap
+    return true
+}
+
+/** 瓦片缓存超预算时，先回收视口之外、离当前页最远的块。 */
+private fun trimPdfTiles(
+    cache: MutableMap<ReaderNativePdfTileKey, Bitmap>,
+    layout: PdfContinuousGeometry.Layout,
+    zoom: Float,
+    scroll: Offset,
+    bounds: Rect,
+) {
+    var totalBytes = pdfTileBytes(cache)
+    if (cache.isEmpty()) return
+    // 缩放后网格变了，旧块按新网格的键再也命中不了，先精准回收，别占着预算。
+    val stale = cache.keys.filter { key ->
+        val pageRect = PdfContinuousGeometry.pageScreenRect(key.page, layout, zoom, scroll, bounds)
+        val grid = PdfContinuousGeometry.tileGrid(pageRect, bounds)
+        key.cols != grid.first || key.rows != grid.second
+    }
+    for (key in stale) {
+        val bitmap = cache.remove(key) ?: continue
+        totalBytes -= if (bitmap.isRecycled) 0L else bitmap.allocationByteCount.toLong()
+        runCatching { bitmap.recycle() }
+    }
+    if (totalBytes <= TILE_CACHE_BUDGET_BYTES) return
+    val focus = PdfContinuousGeometry.centerPage(layout, zoom, scroll, bounds) ?: 0
+    // 只保护真正落在视口里的块；预取圈里用不上的块在超预算时可以被回收，
+    // 极端放大下视口本身只占 2×2 块，内存不会无上限增长。
+    val victims = cache.keys
+        .filter { key ->
+            val pageRect = PdfContinuousGeometry.pageScreenRect(
+                key.page, layout, zoom, scroll, bounds,
+            )
+            if (pageRect.width <= 0f || pageRect.height <= 0f) return@filter true
+            val cellLeft = pageRect.left + pageRect.width * key.col / key.cols
+            val cellTop = pageRect.top + pageRect.height * key.row / key.rows
+            val cellRight = pageRect.left + pageRect.width * (key.col + 1) / key.cols
+            val cellBottom = pageRect.top + pageRect.height * (key.row + 1) / key.rows
+            !(cellLeft < bounds.right && cellRight > bounds.left &&
+                cellTop < bounds.bottom && cellBottom > bounds.top)
+        }
+        .sortedByDescending { kotlin.math.abs(it.page - focus) }
+    for (key in victims) {
+        if (totalBytes <= TILE_CACHE_BUDGET_BYTES) break
         val bitmap = cache.remove(key) ?: continue
         totalBytes -= if (bitmap.isRecycled) 0L else bitmap.allocationByteCount.toLong()
         runCatching { bitmap.recycle() }
