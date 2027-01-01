@@ -168,7 +168,6 @@ internal class ReaderNativePdfGestureController(
             host.onSettled()
             return
         }
-        val horizontalLocked = host.isHorizontalPanLocked()
         host.currentMotionJob()?.cancel()
         val job = host.scope.launch {
             try {
@@ -189,17 +188,9 @@ internal class ReaderNativePdfGestureController(
                         targetZoom = zoom,
                         anchorScreen = anchorScreen,
                     )
-                    val newScroll = if (horizontalLocked) {
-                        PdfContinuousGeometry.clampScroll(
-                            changed.second.copy(x = fromScroll.x),
-                            layout,
-                            zoom,
-                            bounds,
-                        )
-                    } else {
-                        changed.second
-                    }
-                    host.applyViewport(zoom, newScroll)
+                    // 横向锁定只限制平移，缩放仍应把双击点固定在手指下；zoomTo 已按
+                    // 锚点算好横向滚动量并做了边界 clamp，不能再把 x 强行改回原位。
+                    host.applyViewport(zoom, changed.second)
                 }
             } finally {
                 host.onSettled()
@@ -474,26 +465,24 @@ internal class ReaderNativePdfGestureController(
                         val bounds = host.currentBounds()
                         val zoom = host.currentZoom()
                         val scroll = host.currentScroll()
+                        // 横向锁定只去掉双指平移的横向分量；缩放时仍要保留
+                        // transformGesture 为了让双指中心下的点保持不动而算出的 scroll.x，
+                        // 否则缩放会以页面左边（scroll.x=0）为锚点，中心点越缩越偏。
+                        val panChange = if (host.isHorizontalPanLocked()) {
+                            Offset(0f, transform.panChange.y)
+                        } else {
+                            transform.panChange
+                        }
                         val changed = PdfContinuousGeometry.transformGesture(
                             layout = layout,
                             bounds = bounds,
                             zoom = zoom,
                             scroll = scroll,
                             zoomChange = transform.zoomChange,
-                            panChange = transform.panChange,
+                            panChange = panChange,
                             centroid = transform.centroid,
                         )
-                        val newScroll = if (host.isHorizontalPanLocked()) {
-                            PdfContinuousGeometry.clampScroll(
-                                changed.second.copy(x = scroll.x),
-                                layout,
-                                changed.first,
-                                bounds,
-                            )
-                        } else {
-                            changed.second
-                        }
-                        host.applyViewport(changed.first, newScroll)
+                        host.applyViewport(changed.first, changed.second)
                     }
                 } else {
                     totalDrag += delta.getDistance()
