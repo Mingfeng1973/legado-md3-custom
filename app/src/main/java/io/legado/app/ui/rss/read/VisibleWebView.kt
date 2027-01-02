@@ -2,6 +2,8 @@ package io.legado.app.ui.rss.read
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.ActionMode
 import android.view.Menu
@@ -62,8 +64,8 @@ class VisibleWebView(
         return object : ActionMode.Callback {
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                 val result = original?.onCreateActionMode(mode, menu) ?: false
-                menu.add(Menu.NONE, MENU_ID_DICT, menuOrderRank(MENU_ID_DICT) ?: 0, R.string.dict)
-                applyMenuOrder(menu)
+                menu.add(Menu.NONE, MENU_ID_DICT, 0, R.string.dict)
+                rebuildMenuInConfiguredOrder(menu)
                 getSelectedText { }
                 return result
             }
@@ -71,8 +73,6 @@ class VisibleWebView(
             override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
                 val result = original?.onPrepareActionMode(mode, menu) ?: false
                 updateDictMenuItem(menu)
-                // 系统可能在 prepare 阶段补项，这里再排一次，保证顺序稳定。
-                applyMenuOrder(menu)
                 return result
             }
 
@@ -102,39 +102,49 @@ class VisibleWebView(
         }
     }
 
-    private fun applyMenuOrder(menu: Menu) {
-        val hasRecognizedSystemItem = (0 until menu.size()).any { index ->
-            val itemId = menu.getItem(index).itemId
-            itemId != MENU_ID_DICT && MENU_ORDER.indexOf(itemId) >= 0
-        }
-        if (!hasRecognizedSystemItem) {
-            // 认不出系统项时（不同 WebView 实现下菜单 id 可能不同），退化为"词典排在第二位"，
-            // 至少不会把词典抢到工具条最前面。
-            var systemSlot = 0
-            for (index in 0 until menu.size()) {
-                val item = menu.getItem(index)
-                val targetOrder = if (item.itemId == MENU_ID_DICT) {
-                    1
-                } else {
-                    val order = if (systemSlot == 0) 0 else systemSlot + 1
-                    systemSlot++
-                    order
-                }
-                if (item.order != targetOrder) {
-                    item.order = targetOrder
-                }
-            }
-            return
-        }
-        var nextOrder = MENU_ORDER.size
-        for (index in 0 until menu.size()) {
+    /**
+     * 按 [MENU_ORDER] 重排菜单项。
+     *
+     * 系统 WebView 的菜单项由系统添加，Menu 接口只暴露 [Menu.add] 的 order 参数、
+     * 没有修改已有项顺序的方法，所以这里先快照全部菜单项，再按目标顺序重建：
+     * 菜单项 id、标题、分享用的 Intent、可用状态都原样保留，点击仍由原回调按 id 处理。
+     * 没在 [MENU_ORDER] 里列出的项不会丢，排在后面并保持原有相对顺序。
+     */
+    private fun rebuildMenuInConfiguredOrder(menu: Menu) {
+        if (menu.size() < 2) return
+        val snapshot = (0 until menu.size()).map { index ->
             val item = menu.getItem(index)
-            val targetOrder = menuOrderRank(item.itemId) ?: nextOrder++
-            if (item.order != targetOrder) {
-                item.order = targetOrder
-            }
+            MenuEntry(
+                groupId = item.groupId,
+                itemId = item.itemId,
+                title = item.title,
+                intent = item.intent,
+                icon = item.icon,
+                enabled = item.isEnabled,
+                visible = item.isVisible,
+            )
+        }
+        val ordered = snapshot.sortedBy { entry -> menuOrderRank(entry.itemId) ?: Int.MAX_VALUE }
+        menu.clear()
+        ordered.forEachIndexed { index, entry ->
+            val item = menu.add(entry.groupId, entry.itemId, index, entry.title)
+            entry.intent?.let { item.intent = it }
+            entry.icon?.let { item.icon = it }
+            item.isEnabled = entry.enabled
+            item.isVisible = entry.visible
+            item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         }
     }
+
+    private data class MenuEntry(
+        val groupId: Int,
+        val itemId: Int,
+        val title: CharSequence,
+        val intent: Intent?,
+        val icon: Drawable?,
+        val enabled: Boolean,
+        val visible: Boolean,
+    )
 
     private fun menuOrderRank(itemId: Int): Int? {
         val index = MENU_ORDER.indexOf(itemId)
