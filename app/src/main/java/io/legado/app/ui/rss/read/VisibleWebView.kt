@@ -371,7 +371,7 @@ class VisibleWebView(
             })();
         """.trimIndent()
 
-        private const val SELECT_ALL_JS = """
+        private val SELECT_ALL_JS = """
             (function() {
                 var selection = window.getSelection();
                 if (!selection) return;
