@@ -2,6 +2,7 @@ package io.legado.app.ui.rss.source.manage
 
 import android.app.Application
 import android.net.Uri
+import android.text.Html
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,9 @@ import io.legado.app.data.entities.RssSource
 import io.legado.app.data.repository.RssRepository
 import io.legado.app.data.repository.UploadRepository
 import io.legado.app.help.DefaultData
+import io.legado.app.model.analyzeRule.AnalyzeUrl
+import io.legado.app.model.analyzeRule.RuleData
+import io.legado.app.utils.NetworkUtils
 import io.legado.app.ui.widget.components.importComponents.BaseImportUiState
 import io.legado.app.ui.widget.components.list.InteractionState
 import io.legado.app.ui.widget.components.list.ListUiState
@@ -54,6 +58,13 @@ data class RssSourceItemUi(
 ) : SelectableItem<String>
 
 @Stable
+data class RssQuickAddState(
+    val visible: Boolean = false,
+    val loading: Boolean = false,
+    val error: String? = null,
+)
+
+@Stable
 data class RssSourceUiState(
     override val items: ImmutableList<RssSourceItemUi> = persistentListOf(),
     override val selectedIds: ImmutableSet<String> = persistentSetOf(),
@@ -83,6 +94,7 @@ sealed interface RssSourceIntent {
     data class ToggleImportAll(val selected: Boolean) : RssSourceIntent
     data class UpdateImportItem(val index: Int, val source: RssSource) : RssSourceIntent
     data class Delete(val source: RssSource) : RssSourceIntent
+    data class TopSource(val source: RssSource) : RssSourceIntent
     data class DeleteSelection(val ids: Set<String>) : RssSourceIntent
     data class Update(val source: RssSource) : RssSourceIntent
     data class EnableSelection(val ids: Set<String>) : RssSourceIntent
@@ -97,6 +109,9 @@ sealed interface RssSourceIntent {
     data object SaveImportedRules : RssSourceIntent
     data object SaveSortOrder : RssSourceIntent
     data object ImportDefault : RssSourceIntent
+    data object OpenQuickAdd : RssSourceIntent
+    data object DismissQuickAdd : RssSourceIntent
+    data class SaveQuickAdd(val url: String, val name: String) : RssSourceIntent
 }
 
 sealed interface RssSourceEffect {
@@ -136,6 +151,8 @@ class RssSourceViewModel(
     private val groupFilterKey = _groupFilter.asStateFlow()
     private val _effects = MutableSharedFlow<RssSourceEffect>(extraBufferCapacity = 16)
     val effects = _effects.asSharedFlow()
+    private val _quickAdd = MutableStateFlow(RssQuickAddState())
+    val quickAdd = _quickAdd.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -291,6 +308,7 @@ class RssSourceViewModel(
             is RssSourceIntent.ToggleImportAll -> toggleImportAll(intent.selected)
             is RssSourceIntent.UpdateImportItem -> updateImportItem(intent.index, intent.source)
             is RssSourceIntent.Delete -> del(intent.source)
+            is RssSourceIntent.TopSource -> topSource(intent.source)
             is RssSourceIntent.DeleteSelection -> delSelectionByIds(intent.ids)
             is RssSourceIntent.Update -> update(intent.source)
             is RssSourceIntent.EnableSelection -> enableSelectionByIds(intent.ids)
@@ -305,6 +323,11 @@ class RssSourceViewModel(
             RssSourceIntent.SaveImportedRules -> saveImportedRules()
             RssSourceIntent.SaveSortOrder -> saveSortOrder()
             RssSourceIntent.ImportDefault -> importDefault()
+            RssSourceIntent.OpenQuickAdd -> _quickAdd.value = RssQuickAddState(visible = true)
+            RssSourceIntent.DismissQuickAdd -> {
+                if (!_quickAdd.value.loading) _quickAdd.value = RssQuickAddState()
+            }
+            is RssSourceIntent.SaveQuickAdd -> saveQuickAdd(intent.url, intent.name)
         }
     }
 
@@ -407,6 +430,128 @@ class RssSourceViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteGroups(groups)
         }
+    }
+
+    private fun saveQuickAdd(rawUrl: String, rawName: String) {
+        val input = normalizeFeedUrl(rawUrl)
+        if (input.isBlank()) {
+            _quickAdd.update { it.copy(error = context.getString(R.string.rss_quick_add_invalid_url)) }
+            return
+        }
+        _quickAdd.update { it.copy(loading = true, error = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                repository.getByKey(input)?.let {
+                    throw IllegalStateException(context.getString(R.string.rss_quick_add_existing))
+                }
+                val first = fetchFeed(input)
+                var feedUrl = first.first
+                var body = first.second
+                if (!looksLikeFeed(body)) {
+                    val discovered = findFeedLink(body, feedUrl)
+                        ?: throw IllegalStateException(context.getString(R.string.rss_quick_add_not_feed))
+                    val next = fetchFeed(discovered)
+                    feedUrl = next.first
+                    body = next.second
+                    if (!looksLikeFeed(body)) {
+                        throw IllegalStateException(context.getString(R.string.rss_quick_add_not_feed))
+                    }
+                }
+                repository.getByKey(feedUrl)?.let {
+                    throw IllegalStateException(context.getString(R.string.rss_quick_add_existing))
+                }
+                val name = rawName.trim().ifBlank { extractFeedTitle(body) }
+                    .ifBlank { Uri.parse(feedUrl).host.orEmpty() }
+                    .ifBlank { feedUrl }
+                repository.insertSources(
+                    RssSource(
+                        sourceUrl = feedUrl,
+                        sourceName = name,
+                        enabled = true,
+                        lastUpdateTime = System.currentTimeMillis(),
+                    )
+                )
+                name
+            }.onSuccess { name ->
+                _quickAdd.value = RssQuickAddState()
+                _effects.emit(
+                    RssSourceEffect.ShowSnackbar(
+                        context.getString(R.string.rss_quick_add_success, name)
+                    )
+                )
+            }.onFailure { error ->
+                _quickAdd.update {
+                    it.copy(
+                        loading = false,
+                        error = error.localizedMessage
+                            ?: context.getString(R.string.rss_quick_add_not_feed),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun normalizeFeedUrl(raw: String): String {
+        val text = raw.trim()
+        if (text.isBlank()) return ""
+        val withScheme = if ("://" in text) text else "https://$text"
+        val scheme = withScheme.substringBefore("://").lowercase()
+        return if (scheme == "http" || scheme == "https") withScheme else ""
+    }
+
+    private suspend fun fetchFeed(url: String): Pair<String, String> {
+        val source = RssSource(sourceUrl = url, sourceName = url)
+        val analyzeUrl = AnalyzeUrl(
+            url,
+            baseUrl = url,
+            source = source,
+            ruleData = RuleData(),
+            coroutineContext = kotlin.coroutines.coroutineContext,
+            hasLoginHeader = false,
+        )
+        val res = analyzeUrl.getStrResponseAwait()
+        return (res.url.ifBlank { url }) to res.body.orEmpty()
+    }
+
+    private fun looksLikeFeed(body: String): Boolean {
+        return Regex(
+            "<\\s*(rss|feed|rdf:RDF|item|entry)\\b",
+            RegexOption.IGNORE_CASE,
+        ).containsMatchIn(body.take(200_000))
+    }
+
+    private fun findFeedLink(body: String, baseUrl: String): String? {
+        val tagRegex = Regex("<link\\b[^>]*>", RegexOption.IGNORE_CASE)
+        for (match in tagRegex.findAll(body.take(200_000))) {
+            val tag = match.value
+            if (!tag.contains("rss+xml", ignoreCase = true) &&
+                !tag.contains("atom+xml", ignoreCase = true) &&
+                !tag.contains("rdf+xml", ignoreCase = true)
+            ) continue
+            val href = Regex("href\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+                .find(tag)?.groupValues?.getOrNull(1) ?: continue
+            val decoded = Html.fromHtml(href, Html.FROM_HTML_MODE_LEGACY).toString().trim()
+            if (decoded.isNotEmpty()) {
+                return NetworkUtils.getAbsoluteURL(baseUrl, decoded)
+            }
+        }
+        return null
+    }
+
+    private fun extractFeedTitle(xml: String): String {
+        val channelTitle = Regex(
+            "<channel\\b[^>]*>[\\s\\S]*?<title\\b[^>]*>([\\s\\S]*?)</title>",
+            RegexOption.IGNORE_CASE,
+        ).find(xml)?.groupValues?.getOrNull(1)
+        val raw = channelTitle ?: Regex(
+            "<title\\b[^>]*>([\\s\\S]*?)</title>",
+            RegexOption.IGNORE_CASE,
+        ).find(xml)?.groupValues?.getOrNull(1) ?: return ""
+        val text = raw.replace(Regex("<!\\[CDATA\\[([\\s\\S]*?)]]>")) { it.groupValues[1] }
+            .replace(Regex("<[^>]+>"), " ")
+        return Html.fromHtml(text, Html.FROM_HTML_MODE_LEGACY).toString()
+            .replace(Regex("\\s+"), " ")
+            .trim()
     }
 
     fun importDefault() {

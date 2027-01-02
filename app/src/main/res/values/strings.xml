@@ -4154,4 +4154,26 @@
     <string name="annotation_search_position">Position %1$d%%</string>
     <string name="pdf_zoom_failed">Unable to render this PDF page</string>
     <string name="pdf_zoom_hint">Pinch to zoom, drag to pan, double tap to zoom</string>
+    <string name="rss_quick_add_title">Add Subscription</string>
+    <string name="rss_quick_add_desc">Paste an RSS or Atom link. Leave the name blank to detect it automatically.</string>
+    <string name="rss_quick_add_url">RSS / Atom link</string>
+    <string name="rss_quick_add_url_hint">https://example.com/feed.xml</string>
+    <string name="rss_quick_add_name">Name (optional)</string>
+    <string name="rss_quick_add_name_hint">Blank uses the feed title</string>
+    <string name="rss_quick_add_confirm">Add</string>
+    <string name="rss_quick_add_loading">Detecting feed…</string>
+    <string name="rss_quick_add_advanced">Advanced: write parsing rules</string>
+    <string name="rss_quick_add_invalid_url">Enter a valid http(s) link</string>
+    <string name="rss_quick_add_not_feed">This link is not an RSS or Atom feed</string>
+    <string name="rss_quick_add_existing">This subscription already exists</string>
+    <string name="rss_quick_add_success">Subscription added: %1$s</string>
+    <string name="rss_batch_manage">Batch manage</string>
+    <string name="rss_empty_title">No subscriptions yet</string>
+    <string name="rss_empty_hint">Tap + and paste an RSS or Atom link to add one</string>
+    <string name="rss_no_match">No matching subscriptions</string>
+    <string name="rss_read_font_size">Font size</string>
+    <string name="rss_read_font_size_current">Current size: %1$d%%</string>
+    <string name="rss_read_font_size_hint">Drag the slider to preview the article above. The setting is remembered.</string>
+    <string name="rss_read_font_size_reset">Reset</string>
+    <string name="rss_read_font_size_done">Done</string>
 </resources>

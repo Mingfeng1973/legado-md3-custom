@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v142
+      VERSION_TAG: v3.26.35-md3-zhcn-v143
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           chmod +x gradlew
           bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 22654
+          COMMIT_NUMBER: 22655
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
@@ -92,7 +92,12 @@ jobs:
             PDF 连续滚动滑动跨页卡顿修复（页码改在滚动停稳后提交）、
             锁定左右滑动时双指缩放仍以双指中心为锚点、
             放大后平移改为按页网格瓦片渲染：瓦片按页坐标固定切块、原地复用，
-            缺块异步补画，拖动时不再出现移动的清晰/模糊分界。
+            缺块异步补画，拖动时不再出现移动的清晰/模糊分界；
+            订阅页改造：订阅主页右下角「＋」一键粘贴链接添加订阅，
+            添加的订阅以列表展示；原订阅源管理功能并入订阅主页（点条目看文章、
+            开关启停、铅笔编辑、置顶/分组/删除），不常用功能收进「批量管理」；
+            Atom 订阅文章链接解析修复（不再显示 XML 原文）；
+            订阅文章阅读支持字号调节（75%～200%，自动记住）。
 
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}

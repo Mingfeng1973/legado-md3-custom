@@ -24,8 +24,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,14 +38,18 @@ import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +60,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +87,7 @@ import io.legado.app.ui.widget.components.menu.AppActionMenu
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.SheetAction
 import io.legado.app.ui.widget.components.progressIndicator.AppLinearProgressIndicator
+import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.ui.widget.components.topbar.GlassSmallTopAppBar
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
@@ -96,17 +104,24 @@ import kotlinx.collections.immutable.toImmutableList
 import org.apache.commons.text.StringEscapeUtils
 import org.jsoup.Jsoup
 import org.koin.androidx.compose.koinViewModel
+import kotlin.math.roundToInt
 
 // 顶栏「更多」菜单的稳定 ID：文案随朗读状态变化，ID 只由语义决定。
 private const val RssReadMenuGroup = "rss_read_menu"
 private const val RssReadMenuShare = "rss_read_menu_share"
 private const val RssReadMenuPlayVideo = "rss_read_menu_play_video"
 private const val RssReadMenuReadAloud = "rss_read_menu_read_aloud"
+private const val RssReadMenuFontSize = "rss_read_menu_font_size"
 private const val RssReadMenuLogin = "rss_read_menu_login"
 private const val RssReadMenuRedirectPolicy = "rss_read_menu_redirect_policy"
 private const val RssReadMenuRedirectPrefix = "rss_read_menu_redirect:"
 private const val RssReadMenuLog = "rss_read_menu_log"
 private const val RssReadMenuOpenInBrowser = "rss_read_menu_open_in_browser"
+private const val RssReadPrefsName = "rss_read_prefs"
+private const val RssReadFontZoomKey = "font_zoom"
+private const val RssReadDefaultFontZoom = 115
+private const val RssReadMinFontZoom = 75
+private const val RssReadMaxFontZoom = 200
 
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,6 +147,23 @@ fun RssReadRouteScreen(
     }
     var webProgress by remember { mutableIntStateOf(100) }
     var showMenu by remember { mutableStateOf(false) }
+    var showFontSizeSheet by remember { mutableStateOf(false) }
+    val rssPrefs = remember(context) {
+        context.getSharedPreferences(RssReadPrefsName, Context.MODE_PRIVATE)
+    }
+    var rssReadFontZoom by remember {
+        mutableIntStateOf(
+            rssPrefs.getInt(RssReadFontZoomKey, RssReadDefaultFontZoom)
+                .coerceIn(RssReadMinFontZoom, RssReadMaxFontZoom)
+        )
+    }
+    fun updateRssReadFontZoom(value: Int) {
+        val clamped = value.coerceIn(RssReadMinFontZoom, RssReadMaxFontZoom)
+        if (clamped != rssReadFontZoom) {
+            rssReadFontZoom = clamped
+            rssPrefs.edit().putInt(RssReadFontZoomKey, clamped).apply()
+        }
+    }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var customView by remember { mutableStateOf<View?>(null) }
     var customViewCallback by remember {
@@ -356,6 +388,10 @@ fun RssReadRouteScreen(
         currentWebView.applyDayNight(isNight)
     }
 
+    LaunchedEffect(rssReadFontZoom, webView) {
+        webView?.settings?.textZoom = rssReadFontZoom
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AppScaffold(
             disableContentSampling = true,
@@ -390,6 +426,11 @@ fun RssReadRouteScreen(
                                 }
                             )
                         }
+                        TopBarActionButton(
+                            imageVector = Icons.Default.FormatSize,
+                            contentDescription = stringResource(R.string.rss_read_font_size),
+                            onClick = { showFontSizeSheet = true }
+                        )
                         Box {
                         TopBarActionButton(
                             imageVector = AppIcons.MoreVert,
@@ -410,6 +451,11 @@ fun RssReadRouteScreen(
 
                                     id == RssReadMenuPlayVideo ->
                                         viewModel.rssArticle?.let(onOpenVideoPlayer)
+
+                                    id == RssReadMenuFontSize -> {
+                                        showMenu = false
+                                        showFontSizeSheet = true
+                                    }
 
                                     id == RssReadMenuReadAloud -> {
                                         if (isSpeaking) {
@@ -459,6 +505,7 @@ fun RssReadRouteScreen(
 
                             val shareLabel = stringResource(R.string.share)
                             val playVideoLabel = stringResource(R.string.play_video)
+                            val fontSizeLabel = stringResource(R.string.rss_read_font_size)
                             val readAloudLabel = if (isSpeaking) {
                                 stringResource(R.string.aloud_stop)
                             } else {
@@ -496,6 +543,13 @@ fun RssReadRouteScreen(
                                                     )
                                                 )
                                             }
+                                            add(
+                                                AppAction(
+                                                    id = RssReadMenuFontSize,
+                                                    label = fontSizeLabel,
+                                                    icon = Icons.Default.FormatSize,
+                                                )
+                                            )
                                             add(
                                                 AppAction(
                                                     id = RssReadMenuReadAloud,
@@ -560,6 +614,7 @@ fun RssReadRouteScreen(
                         modifier = Modifier.fillMaxSize(),
                         onCreated = { createdWebView ->
                             webView = createdWebView
+                            createdWebView.settings.textZoom = rssReadFontZoom
                             injectedJsSourceUrl = null
                             configureRssReadWebView(
                                 webView = createdWebView,
@@ -642,10 +697,86 @@ fun RssReadRouteScreen(
         )
     }
 
+    RssReadFontSizeSheet(
+        show = showFontSizeSheet,
+        fontSizePercent = rssReadFontZoom,
+        onFontSizeChange = { updateRssReadFontZoom(it) },
+        onReset = { updateRssReadFontZoom(RssReadDefaultFontZoom) },
+        onDismissRequest = { showFontSizeSheet = false }
+    )
+
     AppLogSheet(
         show = showLogSheet,
         onDismissRequest = { showLogSheet = false }
     )
+}
+
+@Composable
+private fun RssReadFontSizeSheet(
+    show: Boolean,
+    fontSizePercent: Int,
+    onFontSizeChange: (Int) -> Unit,
+    onReset: () -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    AppModalBottomSheet(
+        show = show,
+        onDismissRequest = onDismissRequest,
+        title = stringResource(R.string.rss_read_font_size),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppText(
+                    text = "A-",
+                    style = LegadoTheme.typography.bodySmall,
+                )
+                Slider(
+                    value = fontSizePercent.toFloat(),
+                    onValueChange = { raw ->
+                        onFontSizeChange((raw / 5f).roundToInt() * 5)
+                    },
+                    valueRange = RssReadMinFontZoom.toFloat()..RssReadMaxFontZoom.toFloat(),
+                    modifier = Modifier.weight(1f),
+                )
+                AppText(
+                    text = "A+",
+                    style = LegadoTheme.typography.titleLarge,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                AppText(
+                    text = stringResource(
+                        R.string.rss_read_font_size_current,
+                        fontSizePercent,
+                    ),
+                    style = LegadoTheme.typography.titleMedium,
+                )
+                TextButton(onClick = onReset) {
+                    AppText(text = stringResource(R.string.rss_read_font_size_reset))
+                }
+            }
+            AppText(
+                text = stringResource(R.string.rss_read_font_size_hint),
+                style = LegadoTheme.typography.bodySmall,
+                color = LegadoTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = onDismissRequest,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AppText(text = stringResource(R.string.rss_read_font_size_done))
+            }
+        }
+    }
 }
 
 private data class RedirectRequest(

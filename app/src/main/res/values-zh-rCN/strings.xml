@@ -4148,4 +4148,26 @@
     <string name="annotation_search_position">位置 %1$d%%</string>
     <string name="pdf_zoom_failed">无法渲染这个 PDF 页面</string>
     <string name="pdf_zoom_hint">双指缩放，单指拖动平移，双击放大</string>
+    <string name="rss_quick_add_title">添加订阅</string>
+    <string name="rss_quick_add_desc">粘贴 RSS 或 Atom 链接即可，名称留空会自动识别。</string>
+    <string name="rss_quick_add_url">RSS / Atom 链接</string>
+    <string name="rss_quick_add_url_hint">https://example.com/feed.xml</string>
+    <string name="rss_quick_add_name">名称（可选）</string>
+    <string name="rss_quick_add_name_hint">留空自动使用订阅源标题</string>
+    <string name="rss_quick_add_confirm">添加</string>
+    <string name="rss_quick_add_loading">正在识别订阅源…</string>
+    <string name="rss_quick_add_advanced">高级：手写解析规则</string>
+    <string name="rss_quick_add_invalid_url">请输入正确的 http(s) 链接</string>
+    <string name="rss_quick_add_not_feed">这个链接不是 RSS 或 Atom 订阅源</string>
+    <string name="rss_quick_add_existing">这个订阅已经存在</string>
+    <string name="rss_quick_add_success">已添加订阅：%1$s</string>
+    <string name="rss_batch_manage">批量管理</string>
+    <string name="rss_empty_title">还没有订阅</string>
+    <string name="rss_empty_hint">点右下角 +，粘贴 RSS 或 Atom 链接即可添加</string>
+    <string name="rss_no_match">没有匹配的订阅</string>
+    <string name="rss_read_font_size">字体大小</string>
+    <string name="rss_read_font_size_current">当前字号：%1$d%%</string>
+    <string name="rss_read_font_size_hint">左右拖动滑块，上方文章会实时变化，设置会自动记住。</string>
+    <string name="rss_read_font_size_reset">恢复默认</string>
+    <string name="rss_read_font_size_done">完成</string>
 </resources>

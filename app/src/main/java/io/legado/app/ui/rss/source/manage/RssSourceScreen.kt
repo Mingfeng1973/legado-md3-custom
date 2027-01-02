@@ -64,8 +64,10 @@ fun RssSourceRouteScreen(
     onAddSource: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val quickAdd by viewModel.quickAdd.collectAsStateWithLifecycle()
     RssSourceScreen(
         state = uiState,
+        quickAdd = quickAdd,
         onIntent = viewModel::onIntent,
         effects = viewModel.effects,
         onBackClick = onBackClick,
@@ -83,6 +85,7 @@ fun RssSourceScreen(
     onBackClick: () -> Unit,
     onEditSource: (RssSource) -> Unit,
     onAddSource: () -> Unit,
+    quickAdd: RssQuickAddState = RssQuickAddState(),
 ) {
     val context = LocalContext.current
     val groups = state.groups
@@ -146,6 +149,16 @@ fun RssSourceScreen(
         onResult = { uri ->
             uri?.let { onIntent(RssSourceIntent.Export(it, rules, selectedIds)) }
         }
+    )
+
+    RssQuickAddSheet(
+        state = quickAdd,
+        onDismiss = { onIntent(RssSourceIntent.DismissQuickAdd) },
+        onSave = { url, name -> onIntent(RssSourceIntent.SaveQuickAdd(url, name)) },
+        onAdvanced = {
+            onIntent(RssSourceIntent.DismissQuickAdd)
+            onAddSource()
+        },
     )
 
     SourceInputDialog(
@@ -287,7 +300,7 @@ fun RssSourceScreen(
             onIntent(RssSourceIntent.DeleteSelection(ids as Set<String>))
             onIntent(RssSourceIntent.SetSelection(emptySet()))
         },
-        onAddClick = { onAddSource() },
+        onAddClick = { onIntent(RssSourceIntent.OpenQuickAdd) },
         snackbarHostState = snackbarHostState,
         // 导入三项与书源页一样平铺在第一层（不再有「点进去换一层」的伪子菜单）；
         // 过滤与分组项用 selected 标出当前过滤条件，三段之间由 group 自带分段线。
