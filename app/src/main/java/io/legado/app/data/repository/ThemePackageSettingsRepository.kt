@@ -11,7 +11,7 @@ class ThemePackageSettingsRepository : ThemePackageSettingsGateway {
         appTheme = string(PreferKey.appTheme, "0"),
         themeMode = string(PreferKey.themeMode, "0"),
         isPureBlack = boolean(PreferKey.pureBlack, false),
-        composeEngine = string(PreferKey.composeEngine, "material"),
+        composeEngine = "material",
         paletteStyle = string(PreferKey.paletteStyle, "tonalSpot"),
         materialVersion = string(PreferKey.materialVersion, "material3"),
         customMode = AppConfigStore.getString(PreferKey.customMode) ?: "tonalSpot",
@@ -166,7 +166,8 @@ internal fun ThemeExportData.toPreferenceValues(): Map<String, Any?> {
                 PreferKey.appTheme to data.appTheme,
                 PreferKey.themeMode to data.themeMode,
                 PreferKey.pureBlack to data.isPureBlack,
-                PreferKey.composeEngine to data.composeEngine,
+                // 只导出 Material Design；旧主题包里的其他引擎值导入时也归一。
+                PreferKey.composeEngine to "material",
                 PreferKey.paletteStyle to data.paletteStyle,
                 PreferKey.materialVersion to data.materialVersion,
                 PreferKey.customMode to data.customMode,

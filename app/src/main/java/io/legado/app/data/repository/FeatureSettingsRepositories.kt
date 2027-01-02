@@ -286,7 +286,8 @@ internal fun BackupSettings.toPrefMap(): Map<String, Any?> = mapOf(
 internal fun Preferences.toAppShellSettings(): AppShellSettings = AppShellSettings(
     themeMode = compatDsString(PreferKey.themeMode) ?: "0",
     fontScale = compatDsInt(PreferKey.fontScale) ?: 14,
-    composeEngine = compatDsString(PreferKey.composeEngine) ?: "material",
+    // 只保留 Material Design；旧配置中的其他引擎值在读取时统一回落。
+    composeEngine = "material",
     showHome = compatDsBoolean(PreferKey.showHome) ?: true,
     showDiscovery = compatDsBoolean(PreferKey.showDiscovery) ?: true,
     showRss = compatDsBoolean(PreferKey.showRss) ?: true,

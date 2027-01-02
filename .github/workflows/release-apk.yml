@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v149
+      VERSION_TAG: v3.26.35-md3-zhcn-v150
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           chmod +x gradlew
           bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 22661
+          COMMIT_NUMBER: 22662
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
@@ -105,6 +105,9 @@ jobs:
             v149：订阅页列表条目加宽（页面左右边距收窄、卡片内部留白收紧、尾部按钮间距缩小），
             长标题和地址不再轻易被截断；书源管理等同样用这套列表卡片的页面也一并变宽。
 
+            v150：设置界面重构（第一批）——界面风格只保留 Material Design，旧版选的 Miuix / Mochi / COUI / Oxygen 自动回落，主题设置里不再显示「界面风格」及引擎专属项；
+            「设置」首页重排为四组（阅读与显示 / 智能与语言 / 数据与同步 / 系统与高级），每项配图标和一句说明，顶部新增常驻搜索框取代右上角放大镜；
+            阅读设置按「显示与排版 / 翻页与手势 / 阅读辅助 / 菜单与界面」四类分 Tab，搜索跳转会切到对应分类并定位高亮。
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}
         env:

@@ -98,15 +98,12 @@ object ThemeResolver {
         }
     }
 
-    fun resolveComposeEngine(value: String): ComposeEngine {
-        return when {
-            value.equals("oxygen", ignoreCase = true) -> ComposeEngine.Oxygen
-            value.equals(COMPOSE_ENGINE_MIUIX, ignoreCase = true) -> ComposeEngine.Miuix
-            value.equals("mochi", ignoreCase = true) -> ComposeEngine.Mochi
-            value.equals(COMPOSE_ENGINE_COUI, ignoreCase = true) && isCouiSupported() -> ComposeEngine.Coui
-            else -> ComposeEngine.Material
-        }
-    }
+    /**
+     * 应用只保留 Material Design 一套界面风格。
+     * 旧版本保存的 miuix / mochi / coui / oxygen 都统一回落到 Material。
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun resolveComposeEngine(value: String): ComposeEngine = ComposeEngine.Material
 
     internal fun useFloatingBottomBar(engine: ComposeEngine, preference: Boolean): Boolean =
         engine == ComposeEngine.Coui || preference

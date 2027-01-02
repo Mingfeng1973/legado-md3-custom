@@ -4178,4 +4178,24 @@
     <string name="selection_action_bar_order_note">调整后下一次长按选中文字就按新顺序显示。</string>
     <string name="dict_tango_label">DictTango</string>
     <string name="selection_menu_web_search">网页搜索</string>
+    <string name="settings_home_search_hint">搜索设置（字号、翻页、护眼…）</string>
+    <string name="settings_group_reading_display">阅读与显示</string>
+    <string name="settings_group_ai_language">智能与语言</string>
+    <string name="settings_group_data_sync">数据与同步</string>
+    <string name="settings_group_system_advanced">系统与高级</string>
+    <string name="theme_setting_summary">字体、背景与配色</string>
+    <string name="read_config_summary">排版、翻页与操作</string>
+    <string name="manga_config_summary">漫画阅读与显示</string>
+    <string name="aloud_config_summary">朗读引擎、音色与角色</string>
+    <string name="ai_config_summary">模型、服务与提示词</string>
+    <string name="translation_config_summary">翻译服务与选项</string>
+    <string name="download_cache_config_summary">下载线程、图片与缓存</string>
+    <string name="backup_restore_summary">WebDAV 同步与本地备份</string>
+    <string name="privacy_summary">私密内容与权限</string>
+    <string name="other_setting_summary">系统行为与高级选项</string>
+    <string name="lab_setting_summary">实验性功能</string>
+    <string name="read_section_display">显示与排版</string>
+    <string name="read_section_page_gesture">翻页与手势</string>
+    <string name="read_section_aids">阅读辅助</string>
+    <string name="read_section_menu_interface">菜单与界面</string>
 </resources>

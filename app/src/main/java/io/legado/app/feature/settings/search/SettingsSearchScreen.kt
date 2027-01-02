@@ -26,8 +26,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import io.legado.app.R
 import io.legado.app.feature.settings.reading.ReadSetting
-import io.legado.app.ui.theme.ComposeEngine
-import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.theme.adaptiveHorizontalPadding
 import io.legado.app.ui.widget.components.AppScaffold
@@ -49,9 +47,8 @@ fun SettingsSearchRouteScreen(
 ) {
     val resources = LocalResources.current
     val configuration = LocalConfiguration.current
-    val engine = LegadoTheme.composeEngine
-    // Resolve text and availability against the same theme as the destination.
-    val index = remember(resources, configuration, engine) {
+    // 应用只保留 Material Design，索引固定按这套界面解析。
+    val index = remember(resources, configuration) {
         val reading = ReadSetting.entries.map { setting ->
             SettingsSearchEntry(
                 id = setting.id,
@@ -66,18 +63,9 @@ fun SettingsSearchRouteScreen(
                 keywords = setting.keywordsRes?.let(resources::getString).orEmpty(),
             )
         }
-        val availableItems = SettingsSearchCatalog.items.filter { item ->
-            when (item.id) {
-                "theme.is_blur_progressive_enable" -> engine == ComposeEngine.Material
-                "theme.is_blur_enable" -> engine == ComposeEngine.Material || engine == ComposeEngine.Mochi
-                "theme.floating_bottom_bar_liquid_glass" -> engine != ComposeEngine.Oxygen
-                else -> true
-            }
-        }
-        val fixed = (SettingsSearchCatalog.categories + availableItems).map { item ->
-            val isMochiBlur = engine == ComposeEngine.Mochi && item.id == "theme.is_blur_enable"
-            val titleRes = if (isMochiBlur) R.string.theme_top_bar_background_blur else item.titleRes
-            val descriptionRes = if (isMochiBlur) R.string.theme_top_bar_background_blur_summary else item.descriptionRes
+        val fixed = (SettingsSearchCatalog.categories + SettingsSearchCatalog.items).map { item ->
+            val titleRes = item.titleRes
+            val descriptionRes = item.descriptionRes
             val pageTitle = resources.getString(item.page.titleRes)
             val parent = item.parentId?.let(SettingsSearchCatalog::find)
             val description = listOfNotNull(
@@ -96,10 +84,7 @@ fun SettingsSearchRouteScreen(
                 description = description,
                 keywords = when (item.page) {
                     SettingsSearchPage.Theme, SettingsSearchPage.CustomTheme, SettingsSearchPage.ThemeManage, SettingsSearchPage.My ->
-                        if (isMochiBlur) {
-                            resources.getString(R.string.settings_search_theme_keywords) + " " +
-                                resources.getString(item.titleRes)
-                        } else resources.getString(R.string.settings_search_theme_keywords)
+                        resources.getString(R.string.settings_search_theme_keywords)
                     SettingsSearchPage.Other -> resources.getString(R.string.settings_search_advanced_keywords)
                     else -> ""
                 },

@@ -4184,4 +4184,24 @@
     <string name="selection_action_bar_order_note">The order is applied when the bar pops up next time.</string>
     <string name="dict_tango_label">DictTango</string>
     <string name="selection_menu_web_search">Web search</string>
+    <string name="settings_home_search_hint">Search settings (font size, page turn, eye protection…)</string>
+    <string name="settings_group_reading_display">Reading &amp; Display</string>
+    <string name="settings_group_ai_language">AI &amp; Language</string>
+    <string name="settings_group_data_sync">Data &amp; Sync</string>
+    <string name="settings_group_system_advanced">System &amp; Advanced</string>
+    <string name="theme_setting_summary">Fonts, backgrounds and colors</string>
+    <string name="read_config_summary">Typography, page turn and controls</string>
+    <string name="manga_config_summary">Manga reading and display</string>
+    <string name="aloud_config_summary">Speech engines, voices and roles</string>
+    <string name="ai_config_summary">Models, providers and prompts</string>
+    <string name="translation_config_summary">Translation service and options</string>
+    <string name="download_cache_config_summary">Threads, images and cache</string>
+    <string name="backup_restore_summary">WebDAV sync and local backup</string>
+    <string name="privacy_summary">Private content and permissions</string>
+    <string name="other_setting_summary">System behavior and advanced options</string>
+    <string name="lab_setting_summary">Experimental features</string>
+    <string name="read_section_display">Display &amp; Typography</string>
+    <string name="read_section_page_gesture">Page Turn &amp; Gestures</string>
+    <string name="read_section_aids">Reading Aids</string>
+    <string name="read_section_menu_interface">Menu &amp; Interface</string>
 </resources>

@@ -205,30 +205,6 @@ fun ThemeConfigScreen(
                 }
 
                 SplicedColumnGroup {
-                    SearchableSetting("theme.compose_engine") {
-                        val couiSupported = ThemeResolver.isCouiSupported()
-                        val coui = ThemeResolver.COMPOSE_ENGINE_COUI
-                        val selectedValue = if (appShell.composeEngine.equals(coui, ignoreCase = true)) {
-                            if (couiSupported) coui else "material"
-                        } else {
-                            appShell.composeEngine
-                        }
-                        val entries = stringArrayResource(R.array.composeEngine) +
-                            (if (couiSupported) "COUI" else stringResource(R.string.coui_theme_requires_android_14)) +
-                            stringResource(R.string.oxygen_ui_engine)
-                        val values = stringArrayResource(R.array.composeEngine_value) + arrayOf(coui, "oxygen")
-                        DropdownListSettingItem(
-                            title = stringResource(R.string.compose_engine),
-                            selectedValue = selectedValue,
-                            displayEntries = entries,
-                            entryValues = values,
-                            unavailableValues = if (couiSupported) emptySet() else setOf(coui),
-                            // 切换根主题会立刻重建 composition。Mochi 的浮层挂在 DecorView 上，
-                            // 必须等它收起并摘掉再提交，否则会在测量期间移除 DecorView 子视图。
-                            commitAfterDismiss = true,
-                            onValueChange = { onIntent(ThemeConfigIntent.SetComposeEngine(it)) },
-                        )
-                    }
                     SearchableSetting("theme.eink_global_mode") {
                         SwitchSettingItem(
                             title = stringResource(R.string.eink_global_mode_title),
