@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.ActionMode
 import android.view.Menu
+import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -162,6 +163,8 @@ class VisibleWebView(
         override fun getSubtitle(): CharSequence? = null
 
         override fun getCustomView(): View? = null
+
+        override fun getMenuInflater(): MenuInflater = MenuInflater(context)
     }
 
     private fun createWrappedCallback(original: ActionMode.Callback?): ActionMode.Callback {
