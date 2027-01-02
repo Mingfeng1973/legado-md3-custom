@@ -395,6 +395,9 @@ internal fun configureRssReadWebView(
                 }
             }
             view.applyDayNight(AppConfig.isNightTheme)
+            // 页面每次导航后注入的脚本都会失效，这里重新装一遍选区上报脚本，
+            // 让自绘的选区工具条始终能拿到选区位置。
+            webView.installSelectionBridge()
             view.title?.let { webTitle ->
                 if (
                     webTitle != url &&

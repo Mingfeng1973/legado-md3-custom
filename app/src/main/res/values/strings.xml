@@ -4180,7 +4180,8 @@
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="selection_action_bar_order_title">Text selection toolbar order</string>
-    <string name="selection_action_bar_order_summary">Order of Copy, Select all, Dictionary, DictTango and Share in the text selection toolbar</string>
-    <string name="selection_action_bar_order_note">System buttons such as Web search always stay last.</string>
+    <string name="selection_action_bar_order_summary">Order of Copy, Select all, Dictionary, DictTango, Share and Web search in the text selection toolbar</string>
+    <string name="selection_action_bar_order_note">The order is applied when the bar pops up next time.</string>
     <string name="dict_tango_label">DictTango</string>
+    <string name="selection_menu_web_search">Web search</string>
 </resources>

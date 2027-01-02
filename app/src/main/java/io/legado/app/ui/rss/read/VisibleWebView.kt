@@ -8,14 +8,17 @@ import android.util.AttributeSet
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.widget.PopupMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.legado.app.R
 import io.legado.app.ui.dict.DictActivity
 import io.legado.app.ui.widget.components.WebViewContainerCompose
 import io.legado.app.utils.toastOnUi
+import kotlin.math.roundToInt
 
 @SuppressLint("SetJavaScriptEnabled")
 class VisibleWebView(
@@ -24,6 +27,21 @@ class VisibleWebView(
 ) : WebView(context, attrs) {
 
     private var lastSelectedText: String = ""
+
+    /**
+     * 是否使用自绘的选区工具条。
+     *
+     * 开启后不再让系统绘制悬浮 ActionMode 工具条（Android 13+ 固定在屏幕顶端），
+     * 改由 [onWebSelectionChanged] 把选区位置交给 Compose 自绘的浮动菜单。
+     * 只有订阅阅读页开启，登录页、内置浏览器等其他场景保持系统行为。
+     */
+    var useCustomSelectionMenu: Boolean = false
+
+    /** 选区变化回调，null 表示选区已清除。回调在主线程。 */
+    var onWebSelectionChanged: ((WebSelectionMenuState?) -> Unit)? = null
+
+    /** 自绘模式下交给系统的空壳菜单，只用来满足 ActionMode 的接口要求。 */
+    private val stubMenu: Menu by lazy { PopupMenu(context, this).menu }
 
     init {
         setBackgroundColor(0)
@@ -35,17 +53,60 @@ class VisibleWebView(
             fun onTextSelected(text: String) {
                 lastSelectedText = text
             }
-        }, "TextSelectionBridge")
 
-        val js = """
-            document.addEventListener('selectionchange', function() {
-                const text = window.getSelection().toString();
-                if (text) {
-                    TextSelectionBridge.onTextSelected(text);
+            @JavascriptInterface
+            fun onSelectionRect(
+                text: String,
+                startX: Double,
+                startTopY: Double,
+                startBottomY: Double,
+                endX: Double,
+                endBottomY: Double,
+            ) {
+                lastSelectedText = text
+                if (!useCustomSelectionMenu) return
+                post {
+                    if (!useCustomSelectionMenu) return@post
+                    val location = IntArray(2).also { getLocationInWindow(it) }
+                    val anchor = WebSelectionAnchor(
+                        startX = (startX + location[0]).roundToInt(),
+                        startTopY = (startTopY + location[1]).roundToInt(),
+                        startBottomY = (startBottomY + location[1]).roundToInt(),
+                        endX = (endX + location[0]).roundToInt(),
+                        endBottomY = (endBottomY + location[1]).roundToInt(),
+                    )
+                    onWebSelectionChanged?.invoke(WebSelectionMenuState(text, anchor))
                 }
-            });
-        """.trimIndent()
-        evaluateJavascript(js, null)
+            }
+
+            @JavascriptInterface
+            fun onSelectionCleared() {
+                if (!useCustomSelectionMenu) return
+                post {
+                    if (!useCustomSelectionMenu) return@post
+                    onWebSelectionChanged?.invoke(null)
+                }
+            }
+        }, "TextSelectionBridge")
+    }
+
+    /**
+     * 把选区上报脚本装进当前页面。
+     *
+     * 页面每次导航后注入的脚本都会失效，需要在 onPageFinished 时重新调用一次。
+     */
+    fun installSelectionBridge() {
+        evaluateJavascript(SELECTION_BRIDGE_JS, null)
+    }
+
+    /** 选中整页内容（自绘工具条的「全选」）。 */
+    fun selectAllText() {
+        evaluateJavascript(SELECT_ALL_JS, null)
+    }
+
+    /** 收起当前选区，工具条随之关闭。 */
+    fun clearSelection() {
+        evaluateJavascript("window.getSelection().removeAllRanges();", null)
     }
 
     override fun performClick(): Boolean {
@@ -53,11 +114,54 @@ class VisibleWebView(
     }
 
     override fun startActionMode(callback: ActionMode.Callback?): ActionMode {
+        if (useCustomSelectionMenu) return startStubActionMode(callback)
         return super.startActionMode(createWrappedCallback(callback))
     }
 
     override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode {
+        if (useCustomSelectionMenu) return startStubActionMode(callback)
         return super.startActionMode(createWrappedCallback(callback), type)
+    }
+
+    /**
+     * 交一个空壳 ActionMode 给系统，而不是让它创建悬浮工具条。
+     *
+     * 之所以不直接返回 null：Chromium 用「动作模式是否已启动」来决定是否显示选区的两个拖动柄，
+     * 返回 null 会让部分机型上的手柄一起消失。空壳对象既让手柄照常出现，系统又没有工具条可画，
+     * 位置就完全交给 App 自己决定。
+     */
+    private fun startStubActionMode(callback: ActionMode.Callback?): ActionMode {
+        val mode = StubActionMode()
+        callback?.onCreateActionMode(mode, stubMenu)
+        return mode
+    }
+
+    private inner class StubActionMode : ActionMode() {
+        override fun setTitle(title: CharSequence?) = Unit
+
+        override fun setTitle(resId: Int) = Unit
+
+        override fun setSubtitle(subtitle: CharSequence?) = Unit
+
+        override fun setSubtitle(resId: Int) = Unit
+
+        override fun setCustomView(view: View?) = Unit
+
+        override fun invalidate() = Unit
+
+        override fun finish() {
+            if (useCustomSelectionMenu) {
+                post { onWebSelectionChanged?.invoke(null) }
+            }
+        }
+
+        override fun getMenu(): Menu = stubMenu
+
+        override fun getTitle(): CharSequence? = null
+
+        override fun getSubtitle(): CharSequence? = null
+
+        override fun getCustomView(): View? = null
     }
 
     private fun createWrappedCallback(original: ActionMode.Callback?): ActionMode.Callback {
@@ -189,6 +293,91 @@ class VisibleWebView(
         /** 词典项 id 由 [SelectionActionBarOrder] 统一维护，排序配置和菜单项共用同一个值。 */
         private const val MENU_ID_DICT = SelectionActionBarOrder.DICT_ITEM_ID
         private const val MENU_ID_DICT_TANGO = SelectionActionBarOrder.DICT_TANGO_ITEM_ID
+
+        /**
+         * 选区上报脚本：把首行/末行的矩形换算成 WebView 内的设备像素后交给原生。
+         *
+         * 坐标换算：CSS 像素减去 visualViewport 的偏移、乘上缩放与 devicePixelRatio，
+         * 得到的就是 WebView 视图坐标（pinch 缩放、页面 initial-scale 都已包含在内）。
+         * 拖动选择柄、页面滚动、缩放都会重新上报，用 requestAnimationFrame 合并高频事件。
+         */
+        private val SELECTION_BRIDGE_JS = """
+            (function() {
+                if (window.__legadoSelectionBridgeInstalled) return;
+                window.__legadoSelectionBridgeInstalled = true;
+                var pending = false;
+                function measure() {
+                    var selection = window.getSelection();
+                    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+                    var range = selection.getRangeAt(0);
+                    var rects = range.getClientRects();
+                    if (!rects || rects.length === 0) return null;
+                    var text = selection.toString();
+                    if (!text) return null;
+                    var first = rects[0];
+                    var last = rects[rects.length - 1];
+                    var viewport = window.visualViewport;
+                    var scale = viewport ? viewport.scale : 1;
+                    var offsetX = viewport ? viewport.offsetLeft : 0;
+                    var offsetY = viewport ? viewport.offsetTop : 0;
+                    var ratio = (window.devicePixelRatio || 1) * scale;
+                    return {
+                        text: text,
+                        startX: (first.left - offsetX) * ratio,
+                        startTopY: (first.top - offsetY) * ratio,
+                        startBottomY: (first.bottom - offsetY) * ratio,
+                        endX: (last.right - offsetX) * ratio,
+                        endBottomY: (last.bottom - offsetY) * ratio
+                    };
+                }
+                function report() {
+                    if (pending) return;
+                    pending = true;
+                    window.requestAnimationFrame(function() {
+                        pending = false;
+                        var data;
+                        try {
+                            data = measure();
+                        } catch (error) {
+                            data = null;
+                        }
+                        if (data) {
+                            TextSelectionBridge.onSelectionRect(
+                                data.text, data.startX, data.startTopY,
+                                data.startBottomY, data.endX, data.endBottomY);
+                        } else {
+                            TextSelectionBridge.onSelectionCleared();
+                        }
+                    });
+                }
+                document.addEventListener('selectionchange', function() {
+                    var selection = window.getSelection();
+                    var text = selection ? selection.toString() : '';
+                    if (text) TextSelectionBridge.onTextSelected(text);
+                    report();
+                }, true);
+                window.addEventListener('scroll', report, true);
+                document.addEventListener('scroll', report, true);
+                document.addEventListener('touchend', report, true);
+                document.addEventListener('selectstart', report, true);
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', report);
+                    window.visualViewport.addEventListener('scroll', report);
+                }
+                report();
+            })();
+        """.trimIndent()
+
+        private const val SELECT_ALL_JS = """
+            (function() {
+                var selection = window.getSelection();
+                if (!selection) return;
+                var range = document.createRange();
+                range.selectNodeContents(document.body);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            })();
+        """.trimIndent()
     }
 }
 

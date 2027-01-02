@@ -9,7 +9,7 @@ import io.legado.app.R
  *
  * 顺序保存在 SharedPreferences 中，WebView 每次弹出工具条前重新读取，
  * 因此在设置页里调完立刻生效，不需要重启应用。
- * 没在顺序表里列出的系统项（例如「网页搜索」）不会丢失，固定排在最后。
+ * 工具条改成自绘后，全部按钮（含「网页搜索」）都参与排序。
  */
 object SelectionActionBarOrder {
 
@@ -19,12 +19,16 @@ object SelectionActionBarOrder {
     /** DictTango 菜单项的 id。 */
     const val DICT_TANGO_ITEM_ID = 1002
 
+    /** 「网页搜索」菜单项的 id。 */
+    const val WEB_SEARCH_ITEM_ID = 1003
+
     enum class Entry(val key: String, val itemId: Int, @StringRes val labelRes: Int) {
         Copy("copy", android.R.id.copy, R.string.copy),
         SelectAll("selectAll", android.R.id.selectAll, R.string.select_all),
         Dict("dict", DICT_ITEM_ID, R.string.dict),
         DictTango("dictTango", DICT_TANGO_ITEM_ID, R.string.dict_tango_label),
         Share("share", android.R.id.shareText, R.string.share),
+        WebSearch("webSearch", WEB_SEARCH_ITEM_ID, R.string.selection_menu_web_search),
     }
 
     private const val PREFS_NAME = "selection_action_bar"
@@ -37,6 +41,7 @@ object SelectionActionBarOrder {
         Entry.SelectAll.key,
         Entry.Dict.key,
         Entry.Share.key,
+        Entry.WebSearch.key,
     )
 
     /**

@@ -5,6 +5,8 @@ package io.legado.app.ui.rss.read
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -72,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.constant.AppConst
 import io.legado.app.help.http.CookieManager
+import io.legado.app.ui.dict.DictActivity
 import io.legado.app.ui.login.SourceLoginType
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.theme.LegadoTheme
@@ -96,6 +99,7 @@ import io.legado.app.utils.applyDayNight
 import io.legado.app.data.entities.RssArticle
 import io.legado.app.utils.keepScreenOn
 import io.legado.app.utils.openUrl
+import io.legado.app.utils.share
 import io.legado.app.utils.share
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.toggleSystemBar
@@ -165,6 +169,7 @@ fun RssReadRouteScreen(
         }
     }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var selectionMenuState by remember { mutableStateOf<WebSelectionMenuState?>(null) }
     var customView by remember { mutableStateOf<View?>(null) }
     var customViewCallback by remember {
         mutableStateOf<WebChromeClient.CustomViewCallback?>(null)
@@ -213,6 +218,45 @@ fun RssReadRouteScreen(
         customViewCallback = null
         activity?.keepScreenOn(false)
         activity?.toggleSystemBar(settings.showStatusBar)
+    }
+
+    // 工具条按钮按设置页里保存的顺序排列；选区一变就重算，改完顺序回到这里立刻生效。
+    val selectionActions = remember(selectionMenuState) {
+        WebSelectionAction.fromOrder(SelectionActionBarOrder.entries(context))
+    }
+
+    fun runSelectionAction(action: WebSelectionAction) {
+        val selectedText = selectionMenuState?.text.orEmpty()
+        selectionMenuState = null
+        val currentWebView = webView
+        when (action) {
+            WebSelectionAction.Copy -> {
+                if (selectedText.isNotBlank()) {
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText(selectedText, selectedText))
+                    context.toastOnUi("已复制")
+                }
+            }
+
+            WebSelectionAction.SelectAll -> (currentWebView as? VisibleWebView)?.selectAllText()
+
+            WebSelectionAction.Dict -> {
+                if (selectedText.isNotBlank()) {
+                    context.startActivity(DictActivity.startIntent(context, selectedText))
+                }
+            }
+
+            WebSelectionAction.DictTango -> DictTangoLauncher.open(context, selectedText)
+
+            WebSelectionAction.Share -> {
+                if (selectedText.isNotBlank()) {
+                    context.share(selectedText)
+                }
+            }
+
+            WebSelectionAction.WebSearch -> context.openWebSearch(selectedText)
+        }
     }
 
     val controllerCallbacks = remember {
@@ -615,6 +659,12 @@ fun RssReadRouteScreen(
                         onCreated = { createdWebView ->
                             webView = createdWebView
                             createdWebView.settings.textZoom = rssReadFontZoom
+                            // 订阅阅读页改用自绘的选区工具条：系统条固定在屏幕顶端，
+                            // 自绘才能让按钮贴着所选文字出现。
+                            createdWebView.useCustomSelectionMenu = true
+                            createdWebView.onWebSelectionChanged = { snapshot ->
+                                selectionMenuState = snapshot
+                            }
                             injectedJsSourceUrl = null
                             configureRssReadWebView(
                                 webView = createdWebView,
@@ -639,6 +689,12 @@ fun RssReadRouteScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
             }
+                WebSelectionMenu(
+                    state = selectionMenuState,
+                    actions = selectionActions,
+                    onAction = { action -> runSelectionAction(action) },
+                    onDismiss = { selectionMenuState = null },
+                )
         }
         }
 

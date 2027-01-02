@@ -4174,7 +4174,8 @@
     <string name="move_up">上移</string>
     <string name="move_down">下移</string>
     <string name="selection_action_bar_order_title">选中文本工具条顺序</string>
-    <string name="selection_action_bar_order_summary">长按选中文字时，复制、全选、词典、DictTango、分享这些按钮的排列顺序</string>
-    <string name="selection_action_bar_order_note">「网页搜索」等系统自带的按钮固定排在最后，不参与排序。</string>
+    <string name="selection_action_bar_order_summary">长按选中文字时，复制、全选、词典、DictTango、分享、网页搜索这些按钮的排列顺序</string>
+    <string name="selection_action_bar_order_note">调整后下一次长按选中文字就按新顺序显示。</string>
     <string name="dict_tango_label">DictTango</string>
+    <string name="selection_menu_web_search">网页搜索</string>
 </resources>

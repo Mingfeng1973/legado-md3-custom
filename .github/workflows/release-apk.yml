@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v147
+      VERSION_TAG: v3.26.35-md3-zhcn-v148
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           chmod +x gradlew
           bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 22659
+          COMMIT_NUMBER: 22660
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
@@ -99,7 +99,9 @@ jobs:
             Atom 订阅文章链接解析修复（不再显示 XML 原文）；
             订阅文章阅读支持字号调节（75%～200%，自动记住）；
             长按选中文本的浮动工具条新增 DictTango 查词入口并默认排在第一（直接显示，无需进「更多」），
-            顺序可在「设置 → 其他 → 选中文本工具条顺序」里调整，改完立即生效并记住。
+            顺序可在「设置 → 其他 → 选中文本工具条顺序」里调整，改完立即生效并记住；
+            v148：选中文字的工具条不再固定在屏幕顶端，改为贴着所选文字浮动（上方/下方按剩余空间自动翻转），
+            落位算法与卡片样式复用阅读器内的选中菜单，「网页搜索」也纳入可排序项。
 
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}
