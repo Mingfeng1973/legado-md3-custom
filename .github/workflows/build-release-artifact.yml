@@ -1,0 +1,89 @@
+name: Build Release APK (artifact only, no release page)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '要构建的提交或分支'
+        required: true
+        default: 'main'
+      commit_number:
+        description: 'versionCode 基数（versionCode = 10000 + 该值）'
+        required: true
+        default: '22671'
+      version_name:
+        description: 'versionName 里显示的版本号'
+        required: true
+        default: '3.26.35'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          fetch-depth: 0
+          submodules: true
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare pinned UI forks
+        uses: ./.github/actions/prepare-ui-forks
+
+      - name: Clear 18PlusList.txt
+        run: echo "" > $GITHUB_WORKSPACE/app/src/main/assets/18PlusList.txt
+
+      - name: Remove Aliyun mirrors
+        run: sed -i '/maven.aliyun.com/d' settings.gradle
+
+      - name: Setup signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LEGADO_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.LEGADO_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LEGADO_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.LEGADO_RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets are not configured" >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/app/my-release-key.jks"
+          {
+            echo ""
+            echo "RELEASE_STORE_FILE=my-release-key.jks"
+            printf 'RELEASE_STORE_PASSWORD=%s\n' "$STORE_PASSWORD"
+            printf 'RELEASE_KEY_ALIAS=%s\n' "$KEY_ALIAS"
+            printf 'RELEASE_KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
+          } >> "$GITHUB_WORKSPACE/gradle.properties"
+
+      - name: Build Release (R8) APK
+        run: |
+          chmod +x gradlew
+          bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
+        env:
+          COMMIT_NUMBER: ${{ github.event.inputs.commit_number }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name }}
+
+      - name: Collect APK
+        run: |
+          SRC="$GITHUB_WORKSPACE/app/build/outputs/apk/appCore/release"
+          ls -la "$SRC"
+          APK=$(find "$SRC" -maxdepth 1 -name "*.apk" | head -1)
+          test -n "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/legado-release-${{ github.event.inputs.commit_number }}.apk"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: legado-release-${{ github.event.inputs.commit_number }}
+          path: ${{ github.WORKSPACE }}/legado-release-${{ github.event.inputs.commit_number }}.apk

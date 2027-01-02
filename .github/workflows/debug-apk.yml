@@ -8,10 +8,10 @@ on:
         required: true
         default: '22670'
       keep_app_id:
-        description: '沿用正式包名 io.legato.kazusa（可覆盖安装正式版并保留数据）'
+        description: '沿用正式包名 io.legato.kazusa（会覆盖正式版，只用于排查升级问题）；默认 false 使用 io.legato.kazusa.debug 与正式版并存'
         required: true
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
