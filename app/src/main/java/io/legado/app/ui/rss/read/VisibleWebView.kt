@@ -103,12 +103,12 @@ class VisibleWebView(
     }
 
     /**
-     * 按 [MENU_ORDER] 重排菜单项。
+     * 按用户在设置页里配置的顺序重排菜单项。
      *
      * 系统 WebView 的菜单项由系统添加，Menu 接口只暴露 [Menu.add] 的 order 参数、
      * 没有修改已有项顺序的方法，所以这里先快照全部菜单项，再按目标顺序重建：
      * 菜单项 id、标题、分享用的 Intent、可用状态都原样保留，点击仍由原回调按 id 处理。
-     * 没在 [MENU_ORDER] 里列出的项不会丢，排在后面并保持原有相对顺序。
+     * 没在配置里列出的项（如系统自带的「网页搜索」）不会丢，排在后面并保持原有相对顺序。
      */
     private fun rebuildMenuInConfiguredOrder(menu: Menu) {
         if (menu.size() < 2) return
@@ -124,7 +124,10 @@ class VisibleWebView(
                 visible = item.isVisible,
             )
         }
-        val ordered = snapshot.sortedBy { entry -> menuOrderRank(entry.itemId) ?: Int.MAX_VALUE }
+        val configuredOrder = SelectionActionBarOrder.entries(context).map { it.itemId }
+        val ordered = snapshot.sortedBy { entry ->
+            configuredOrder.indexOf(entry.itemId).takeIf { it >= 0 } ?: Int.MAX_VALUE
+        }
         menu.clear()
         ordered.forEachIndexed { index, entry ->
             val item = menu.add(entry.groupId, entry.itemId, index, entry.title)
@@ -145,11 +148,6 @@ class VisibleWebView(
         val enabled: Boolean,
         val visible: Boolean,
     )
-
-    private fun menuOrderRank(itemId: Int): Int? {
-        val index = MENU_ORDER.indexOf(itemId)
-        return if (index >= 0) index else null
-    }
 
     private fun updateDictMenuItem(menu: Menu) {
         val dictItem = menu.findItem(MENU_ID_DICT)
@@ -177,21 +175,8 @@ class VisibleWebView(
     }
 
     companion object {
-        private const val MENU_ID_DICT = 1001
-
-        /**
-         * 长按选中文本时浮动工具条的显示顺序。
-         *
-         * 这里列出的菜单项按数组先后排在最前面；没列出的项（如系统自带的「网页搜索」）
-         * 不会消失，而是排在它们之后并保持原有相对顺序。
-         * 想换顺序只需调整这个数组；被当前选择内容隐藏的项（如「剪切」「粘贴」）会自动跳过。
-         */
-        private val MENU_ORDER = intArrayOf(
-            android.R.id.copy,      // 复制
-            android.R.id.selectAll,  // 全选
-            MENU_ID_DICT,            // 词典
-            android.R.id.shareText,  // 分享
-        )
+        /** 词典项 id 由 [SelectionActionBarOrder] 统一维护，排序配置和菜单项共用同一个值。 */
+        private const val MENU_ID_DICT = SelectionActionBarOrder.DICT_ITEM_ID
     }
 }
 

@@ -200,6 +200,18 @@ fun OtherConfigScreen(
 
                 SplicedColumnGroup(title = stringResource(R.string.other_setting)) {
 
+                    SearchableSetting("other.selection_action_bar_order") {
+                        ClickableSettingItem(
+                            title = stringResource(R.string.selection_action_bar_order_title),
+                            description = stringResource(R.string.selection_action_bar_order_summary),
+                            onClick = {
+                                onIntent(
+                                    OtherConfigIntent.ShowOverlay(OtherConfigOverlay.SelectionActionBarOrder)
+                                )
+                            }
+                        )
+                    }
+
                     SearchableSetting("other.background_battery_optimization_title") {
                         ClickableSettingItem(
                             title = stringResource(R.string.background_battery_optimization_title),

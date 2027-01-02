@@ -145,6 +145,7 @@ object SettingsSearchCatalog {
         SettingsSearchItem("other.add_to_text_context_menu_t", SettingsSearchPage.Other, R.string.add_to_text_context_menu_t, groupIndex = 0, groupTitleRes = R.string.other_setting, descriptionRes = R.string.add_to_text_context_menu_s),
         SettingsSearchItem("other.record_log", SettingsSearchPage.Other, R.string.record_log, groupIndex = 0, groupTitleRes = R.string.other_setting, descriptionRes = R.string.record_debug_log),
         SettingsSearchItem("other.record_heap_dump_t", SettingsSearchPage.Other, R.string.record_heap_dump_t, groupIndex = 0, groupTitleRes = R.string.other_setting, descriptionRes = R.string.record_heap_dump_s),
+        SettingsSearchItem("other.selection_action_bar_order", SettingsSearchPage.Other, R.string.selection_action_bar_order_title, groupIndex = 0, groupTitleRes = R.string.other_setting, descriptionRes = R.string.selection_action_bar_order_summary),
         SettingsSearchItem("manga.show_manga_ui", SettingsSearchPage.Manga, R.string.show_manga_ui, groupIndex = 0),
         SettingsSearchItem("manga.manga_config_default_mode", SettingsSearchPage.Manga, R.string.manga_config_default_mode, groupIndex = 1, groupTitleRes = R.string.manga_config_reading, descriptionRes = R.string.manga_config_defaults_hint),
         SettingsSearchItem("manga.manga_config_default_padding", SettingsSearchPage.Manga, R.string.manga_config_default_padding, groupIndex = 1, groupTitleRes = R.string.manga_config_reading, parentId = "manga.manga_config_default_mode"),

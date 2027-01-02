@@ -75,6 +75,9 @@ sealed interface OtherConfigOverlay {
     data object DirectLinkUpload : OtherConfigOverlay
     data object ClearWebViewConfirmation : OtherConfigOverlay
     data object BatteryOptimizationGuide : OtherConfigOverlay
+
+    /** 选中文本浮动工具条的按钮顺序设置。 */
+    data object SelectionActionBarOrder : OtherConfigOverlay
 }
 
 sealed interface OtherConfigIntent {

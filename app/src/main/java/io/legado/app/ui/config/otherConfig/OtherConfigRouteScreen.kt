@@ -96,6 +96,11 @@ fun OtherConfigRouteScreen(
         },
     )
 
+    SelectionActionBarOrderSheet(
+        show = state.activeOverlay == OtherConfigOverlay.SelectionActionBarOrder,
+        onDismiss = { viewModel.onIntent(OtherConfigIntent.DismissOverlay) },
+    )
+
     DirectLinkUploadBottomSheet(
         show = state.activeOverlay == OtherConfigOverlay.DirectLinkUpload,
         state = state,

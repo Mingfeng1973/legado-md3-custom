@@ -4170,4 +4170,10 @@
     <string name="rss_read_font_size_hint">左右拖动滑块，上方文章会实时变化，设置会自动记住。</string>
     <string name="rss_read_font_size_reset">恢复默认</string>
     <string name="rss_read_font_size_done">完成</string>
+    <string name="copy">复制</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
+    <string name="selection_action_bar_order_title">选中文本工具条顺序</string>
+    <string name="selection_action_bar_order_summary">长按选中文字时，复制、全选、词典、分享这些按钮的排列顺序</string>
+    <string name="selection_action_bar_order_note">「网页搜索」等系统自带的按钮固定排在最后，不参与排序。</string>
 </resources>
