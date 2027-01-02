@@ -117,7 +117,7 @@ class VisibleWebView(
             MenuEntry(
                 groupId = item.groupId,
                 itemId = item.itemId,
-                title = item.title,
+                title = item.title ?: "",
                 intent = item.intent,
                 icon = item.icon,
                 enabled = item.isEnabled,
