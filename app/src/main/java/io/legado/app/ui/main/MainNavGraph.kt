@@ -105,6 +105,7 @@ import io.legado.app.ui.book.read.ReadBookInitRequest
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookRouteScreen
 import io.legado.app.ui.book.read.ReadBookViewModel
+import io.legado.app.ui.book.read.ReaderMenuDeepLinks
 import io.legado.app.ui.book.read.ReaderSessionViewModel
 import io.legado.app.ui.book.readRecord.ReadRecordOverviewRouteScreen
 import io.legado.app.ui.book.readRecord.ReadRecordRouteScreen
@@ -716,11 +717,31 @@ fun MainActivity.mainEntryProvider(
     }
 
     entry<MainRouteSettingsSearch> {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
         SettingsSearchRouteScreen(
             onBackClick = { onNavigateBack() },
             onOpenSetting = { id ->
-                if (ReadSetting.fromId(id) != null) pushRoute(MainRouteSettingsReadTarget(id))
-                else pushRoute(MainRouteSettingsTarget(id))
+                when {
+                    ReadSetting.fromId(id) != null ->
+                        pushRoute(MainRouteSettingsReadTarget(id))
+
+                    ReaderMenuDeepLinks.isTarget(id) -> scope.launch {
+                        val book = bookRepository.getLastReadBookForReader()
+                        if (book != null) {
+                            pushRoute(
+                                MainRouteReadBook(
+                                    bookUrl = book.bookUrl,
+                                    openReadMenuTarget = id,
+                                )
+                            )
+                        } else {
+                            context.toastOnUi(R.string.reader_menu_need_book)
+                        }
+                    }
+
+                    else -> pushRoute(MainRouteSettingsTarget(id))
+                }
             },
         )
     }
@@ -977,6 +998,11 @@ fun MainActivity.mainEntryProvider(
                 )
             }
             val effectsReady = remember(readBookViewModel) { CompletableDeferred<Unit>() }
+            LaunchedEffect(route.openReadMenuTarget, readBookViewModel) {
+                val targetId = route.openReadMenuTarget ?: return@LaunchedEffect
+                effectsReady.await()
+                readBookViewModel.onIntent(ReadBookIntent.OpenReaderMenuTarget(targetId))
+            }
             ConsumeBookPageResult(
                 route,
                 backStack.lastOrNull() == route,

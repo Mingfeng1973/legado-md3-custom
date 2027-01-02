@@ -200,14 +200,14 @@ class ReadButtonConfigDelegate(
         return normalized
     }
 
-    private companion object {
-        const val TITLE_BAR_ICON_PREFS = "title_bar_icons"
+    companion object {
+        private const val TITLE_BAR_ICON_PREFS = "title_bar_icons"
         const val TITLE_BAR_ICON_KEY = "icons"
         const val TOOL_BUTTON_PREFS = "tool_button_config"
         const val TOOL_BUTTON_KEY = "tool_buttons"
         const val TITLE_BAR_ACTION_PREFS = "title_bar_actions"
         const val TITLE_BAR_ACTION_KEY = "actions"
-        val DEFAULT_ENABLED_BUTTON_IDS = setOf(
+        internal val DEFAULT_ENABLED_BUTTON_IDS = setOf(
             "search",
             "auto_page",
             "catalog",
@@ -219,7 +219,7 @@ class ReadButtonConfigDelegate(
          * 顶栏默认：下载、刷新、换源、更多菜单；
          * 目录规则（仅 TXT）与字符编码只对本地书生效，所以本地书默认仍是旧版那套。
          */
-        val DEFAULT_TITLE_BAR_ACTION_IDS = setOf(
+        internal val DEFAULT_TITLE_BAR_ACTION_IDS = setOf(
             "download",
             "refresh",
             "change_source",

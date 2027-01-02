@@ -186,6 +186,7 @@ data class MainRouteReadBook(
     val inBookshelf: Boolean = true,
     val chapterChanged: Boolean = false,
     val sharedCoverKey: String? = null,
+    val openReadMenuTarget: String? = null,
 ) : MainRoute
 
 @Serializable

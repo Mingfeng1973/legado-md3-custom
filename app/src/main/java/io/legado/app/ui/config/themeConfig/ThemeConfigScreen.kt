@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,9 +43,14 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -87,9 +93,11 @@ import io.legado.app.ui.widget.components.settingItem.DropdownListSettingItem
 import io.legado.app.ui.widget.components.settingItem.SliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.SwitchSettingItem
 import io.legado.app.ui.widget.components.text.AppText
+import io.legado.app.ui.widget.components.tabRow.CardTabRow
 import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -112,6 +120,61 @@ fun ThemeConfigScreen(
     val fontFolderState = remember(state.fontFolder) {
         FontFolderState.Loaded(state.fontFolder.takeIf { it.isNotEmpty() }?.let(android.net.Uri::parse))
     }
+    val themeGroupTitleRes = remember {
+        listOf(
+            R.string.theme_group_colors,
+            R.string.theme_fonts_and_background,
+            R.string.theme_top_bar_group,
+            R.string.theme_group_home_navigation,
+            R.string.theme_layout_and_motion,
+            R.string.theme_cards_and_lists,
+            R.string.eye_protection,
+            R.string.book_info_page,
+            R.string.theme_group_reset,
+        )
+    }
+    val themeGroupKeys = remember {
+        listOf(
+            "theme-palette",
+            "theme-fonts-background",
+            "theme-top-bar",
+            "theme-home-navigation",
+            "theme-layout-motion",
+            "theme-cards-lists",
+            "theme-eye-protection",
+            "theme-book-details",
+            "theme-reset-defaults",
+        )
+    }
+    val themeGroupTitles = themeGroupTitleRes.map { stringResource(it) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var selectedGroup by remember { mutableIntStateOf(0) }
+    var programmaticTarget by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val visibleGroup = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.key in themeGroupKeys }
+                ?.key?.let(themeGroupKeys::indexOf)
+                ?: 0
+            visibleGroup to listState.isScrollInProgress
+        }.collect { (visibleGroup, scrolling) ->
+            val target = programmaticTarget
+            if (target != null) {
+                if (!scrolling) {
+                    // 末尾分组的内容不足一屏时，列表滚到底也无法把该分组顶到第一项，
+                    // 此时仍保留用户点击的分组高亮，等用户手动滚动后再恢复同步。
+                    programmaticTarget = null
+                    if (visibleGroup != target) {
+                        selectedGroup = target
+                    }
+                }
+            } else if (visibleGroup in themeGroupKeys.indices) {
+                selectedGroup = visibleGroup
+            }
+        }
+    }
 
     AppScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -125,13 +188,36 @@ fun ThemeConfigScreen(
             )
         }
     ) { paddingValues ->
-        SearchableSettingsList(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = adaptiveContentPadding(
-                top = paddingValues.calculateTopPadding(),
-                bottom = 120.dp
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = paddingValues.calculateTopPadding()),
         ) {
+            CardTabRow(
+                tabTitles = themeGroupTitles,
+                selectedTabIndex = selectedGroup,
+                onTabSelected = { index ->
+                    val extraItems = (listState.layoutInfo.totalItemsCount - themeGroupKeys.size)
+                        .coerceAtLeast(0)
+                    selectedGroup = index
+                    programmaticTarget = index
+                    scope.launch {
+                        listState.animateScrollToItem(index + extraItems)
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                scrollable = true,
+            )
+            SearchableSettingsList(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                state = listState,
+                contentPadding = adaptiveContentPadding(
+                    top = 8.dp,
+                    bottom = 120.dp
+                )
+            ) {
             item("theme-palette") {
                 val isMiuixEngine = composeEngine == ComposeEngine.Miuix
                 val isCouiEngine = composeEngine == ComposeEngine.Coui
@@ -875,6 +961,7 @@ fun ThemeConfigScreen(
                         )
                     }
                 }
+            }
             }
         }
     }

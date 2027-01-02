@@ -68,9 +68,9 @@ fun ReaderMenuActionSquare(
                 text = text,
                 style = LegadoTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier.padding(horizontal = 2.dp),
             )
         }
         if (hasMore && onMoreClick != null) {

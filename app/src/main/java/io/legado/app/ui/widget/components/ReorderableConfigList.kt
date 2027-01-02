@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,14 +72,21 @@ fun ReorderableConfigList(
     onDismiss: () -> Unit,
     onConfirm: (List<ConfigListEntry>) -> Unit,
     reorderEnabledFirst: Boolean = false,
+    showButtons: Boolean = true,
+    headerContent: (@Composable (List<ConfigListEntry>) -> Unit)? = null,
+    onEntriesChange: ((List<ConfigListEntry>) -> Unit)? = null,
 ) {
     var entries by remember(initialEntries) { mutableStateOf(initialEntries) }
     val listState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
         entries = entries.toMutableList().apply { add(to.index, removeAt(from.index)) }
     }
+    LaunchedEffect(entries) {
+        onEntriesChange?.invoke(entries)
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
+        headerContent?.invoke(entries)
         LazyColumn(
             state = listState,
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -120,13 +128,15 @@ fun ReorderableConfigList(
             }
         }
 
-        ConfirmDismissButtonsRow(
-            onDismiss = onDismiss,
-            onConfirm = { onConfirm(entries) },
-            dismissText = stringResource(R.string.cancel),
-            confirmText = stringResource(R.string.action_save),
-            modifier = Modifier.padding(top = 8.dp),
-        )
+        if (showButtons) {
+            ConfirmDismissButtonsRow(
+                onDismiss = onDismiss,
+                onConfirm = { onConfirm(entries) },
+                dismissText = stringResource(R.string.cancel),
+                confirmText = stringResource(R.string.action_save),
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
     }
 }
 

@@ -693,13 +693,19 @@ private fun ReadBookMenuSurface(
 
                     ReadBookMenuRoute.ReadStyle -> {
                         ReadBookMenuRoutePage(
-                            title = stringResource(R.string.read_config),
+                            title = stringResource(R.string.read_settings_center),
                             maxHeight = maxHeight,
                             bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
                             animateSize = false,
                             onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                         ) {
+                            val readStyleDeepLink =
+                                state.menuDeepLink as? ReaderMenuDeepLink.ReadStyle
                             ReadStyleContent(
+                                initialPage = readStyleDeepLink?.page ?: 0,
+                                initialMenuTab = readStyleDeepLink?.menuTab ?: 0,
+                                initialAdvancedAppearance =
+                                    readStyleDeepLink?.expandAdvancedAppearance == true,
                                 onOpenInformationConfig = {
                                     onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.InformationConfig))
                                 },

@@ -1,0 +1,88 @@
+name: Build Debug APK (signed)
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_number:
+        description: 'versionCode 基数（versionCode = 10000 + 该值，需大于已装正式版）'
+        required: true
+        default: '22670'
+      keep_app_id:
+        description: '沿用正式包名 io.legato.kazusa（可覆盖安装正式版并保留数据）'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: true
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare pinned UI forks
+        uses: ./.github/actions/prepare-ui-forks
+
+      - name: Clear 18PlusList.txt
+        run: echo "" > $GITHUB_WORKSPACE/app/src/main/assets/18PlusList.txt
+
+      - name: Remove Aliyun mirrors
+        run: sed -i '/maven.aliyun.com/d' settings.gradle
+
+      - name: Setup signing keystore (stable signature across builds)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LEGADO_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.LEGADO_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LEGADO_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.LEGADO_RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets are not configured" >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/app/my-release-key.jks"
+          {
+            echo ""
+            echo "RELEASE_STORE_FILE=my-release-key.jks"
+            printf 'RELEASE_STORE_PASSWORD=%s\n' "$STORE_PASSWORD"
+            printf 'RELEASE_KEY_ALIAS=%s\n' "$KEY_ALIAS"
+            printf 'RELEASE_KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
+          } >> "$GITHUB_WORKSPACE/gradle.properties"
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          EXTRA=""
+          if [ "${{ github.event.inputs.keep_app_id }}" = "true" ]; then EXTRA="-PkeepDebugAppId"; fi
+          bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreDebug -PenableAbiSplits=false $EXTRA --no-daemon --no-configuration-cache
+        env:
+          COMMIT_NUMBER: ${{ github.event.inputs.commit_number }}
+          APP_VERSION_NAME: 3.26.35-d${{ github.event.inputs.commit_number }}
+
+      - name: Collect APK
+        run: |
+          SRC="$GITHUB_WORKSPACE/app/build/outputs/apk/appCore/debug"
+          ls -la "$SRC"
+          APK=$(find "$SRC" -maxdepth 1 -name "*.apk" | head -1)
+          test -n "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/legado-debug-${{ github.event.inputs.commit_number }}.apk"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: legado-debug-${{ github.event.inputs.commit_number }}
+          path: ${{ github.WORKSPACE }}/legado-debug-${{ github.event.inputs.commit_number }}.apk

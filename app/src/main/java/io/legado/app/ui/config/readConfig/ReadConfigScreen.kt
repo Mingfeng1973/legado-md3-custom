@@ -72,7 +72,7 @@ fun ReadConfigScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             GlassMediumFlexibleTopAppBar(
-                title = stringResource(R.string.read_config),
+                title = stringResource(R.string.read_settings_center),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     TopBarNavigationButton(onClick = onBackClick)
@@ -208,12 +208,14 @@ private fun ReadSettingItem(
 
         ReadSetting.HideStatusBar -> SwitchSettingItem(
             title = stringResource(ReadSetting.HideStatusBar.titleRes),
+            description = stringResource(R.string.read_hide_status_bar_summary),
             checked = settings.hideStatusBar,
             onCheckedChange = { onIntent(ReadConfigIntent.HideStatusBarChanged(it)) }
         )
 
         ReadSetting.HideNavigationBar -> SwitchSettingItem(
             title = stringResource(ReadSetting.HideNavigationBar.titleRes),
+            description = stringResource(R.string.read_hide_navigation_bar_summary),
             checked = settings.hideNavigationBar,
             onCheckedChange = { onIntent(ReadConfigIntent.HideNavigationBarChanged(it)) }
         )

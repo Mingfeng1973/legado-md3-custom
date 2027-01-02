@@ -1138,6 +1138,11 @@
     <string name="error">Error</string>
     <string name="show_brightness_view">Show Brightness Widget</string>
     <string name="edge_brightness_gesture">Swipe edges to adjust brightness</string>
+    <string name="read_brightness_section">Screen Brightness</string>
+    <string name="read_brightness_edge_gesture_title">Swipe screen edges vertically</string>
+    <string name="read_brightness_eye_protection_summary">Warm tint with intensity and schedule</string>
+    <string name="read_hide_status_bar_summary">Hides the system status bar after the reader menu is closed</string>
+    <string name="read_hide_navigation_bar_summary">Hides the system navigation bar after the reader menu is closed</string>
     <string name="edge_brightness_gesture_summary">Drag vertically along the left or right screen edge to adjust reading brightness; disabled while menus are open</string>
     <string name="edge_brightness_hud">Brightness %1$d%%</string>
     <string name="brightness_bar_off">Off</string>
@@ -2629,6 +2634,31 @@
     <string name="read_menu_border_color">Color</string>
     <string name="read_menu_bar_blur">Enable Blur</string>
     <string name="read_menu_bar_liquid_glass">Liquid glass background</string>
+    <string name="read_menu_appearance">Appearance</string>
+    <string name="read_menu_layout">Layout</string>
+    <string name="read_menu_advanced_appearance">Advanced appearance</string>
+    <string name="read_menu_advanced_appearance_summary">Corner radius, border, blur and text color</string>
+    <string name="read_menu_corner_radius">Menu corner radius</string>
+    <string name="read_menu_icon_rows_one">1 row</string>
+    <string name="read_menu_icon_rows_two">2 rows</string>
+    <string name="read_settings_center">Reading settings</string>
+    <string name="read_settings_all_entry">All reading settings</string>
+    <string name="read_settings_all_summary">Display, page turning, reading aids, menu and interface</string>
+    <string name="read_config_header_footer">Header &amp; footer</string>
+    <string name="read_config_settings_tab">Settings</string>
+    <string name="button_layout_editor_title">Button layout</string>
+    <string name="button_target_top_bar">Top bar</string>
+    <string name="button_target_floating">Floating icons</string>
+    <string name="button_target_bottom_bar">Bottom bar</string>
+    <string name="button_layout_preview_empty">No buttons enabled yet</string>
+    <string name="button_layout_preview_count">%1$d enabled, %2$d spare</string>
+    <string name="reader_menu_need_book">Open a book first to jump to its reader menu settings</string>
+    <string name="reader_menu_floating_buttons_title">Configure floating icons</string>
+    <string name="reader_menu_bottom_buttons_title">Configure bottom bar buttons</string>
+    <string name="settings_search_reader_menu_keywords">reader menu menu appearance menu layout toolbar palette color scheme palette source corner radius border blur glass top bar bottom bar floating icons buttons bookmark badge selection menu paragraph comment height header footer typography padding</string>
+    <string name="theme_group_colors">Colors</string>
+    <string name="theme_group_home_navigation">Home &amp; navigation</string>
+    <string name="theme_group_reset">Reset</string>
 
     <!-- Lab -->
     <string name="lab_setting">Lab</string>

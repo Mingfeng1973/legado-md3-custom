@@ -82,10 +82,16 @@ fun SettingsSearchRouteScreen(
                     else -> pageTitle
                 },
                 description = description,
-                keywords = when (item.page) {
-                    SettingsSearchPage.Theme, SettingsSearchPage.CustomTheme, SettingsSearchPage.ThemeManage, SettingsSearchPage.My ->
+                keywords = when {
+                    item.id.startsWith("reader_") ->
+                        resources.getString(R.string.settings_search_reader_menu_keywords)
+                    item.page == SettingsSearchPage.Theme ||
+                        item.page == SettingsSearchPage.CustomTheme ||
+                        item.page == SettingsSearchPage.ThemeManage ||
+                        item.page == SettingsSearchPage.My ->
                         resources.getString(R.string.settings_search_theme_keywords)
-                    SettingsSearchPage.Other -> resources.getString(R.string.settings_search_advanced_keywords)
+                    item.page == SettingsSearchPage.Other ->
+                        resources.getString(R.string.settings_search_advanced_keywords)
                     else -> ""
                 },
             )

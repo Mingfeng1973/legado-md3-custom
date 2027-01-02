@@ -474,7 +474,7 @@ fun StyleCard(
     isNightTheme: Boolean,
     // 默认尺寸 = 原横排卡 44×56；弹窗网格传自己的 modifier 铺满格子
     modifier: Modifier = Modifier
-        .width(44.dp)
+        .width(50.dp)
         .height(56.dp),
     imageContentScale: ContentScale = ContentScale.Crop,
     onClick: () -> Unit,
@@ -535,7 +535,7 @@ fun StyleCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 4.dp),
             )
             if (isSelected) {
                 Box(

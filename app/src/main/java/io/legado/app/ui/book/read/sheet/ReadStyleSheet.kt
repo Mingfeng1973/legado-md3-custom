@@ -46,6 +46,9 @@ fun ReadStyleContent(
     onOpenFontSelect: () -> Unit,
     onToggleDayNight: () -> Unit,
     onPageChanged: (Int) -> Unit = {},
+    initialPage: Int = 0,
+    initialMenuTab: Int = 0,
+    initialAdvancedAppearance: Boolean = false,
     readMenuCustomIcons: Map<String, String> = emptyMap(),
     bottomBarButtons: List<ReadBookButtonConfigItem> = emptyList(),
     preferences: ReadPreferences,
@@ -55,8 +58,9 @@ fun ReadStyleContent(
     styleConfig: ReadBookStyleConfig = ReadBookStyleConfig(),
 ) {
     val scope = rememberCoroutineScope()
-    val pagerState = rememberPagerState(pageCount = { 2 })
-    var currentPage by remember { mutableIntStateOf(0) }
+    val safeInitialPage = initialPage.coerceIn(0, 1)
+    val pagerState = rememberPagerState(initialPage = safeInitialPage, pageCount = { 2 })
+    var currentPage by remember { mutableIntStateOf(safeInitialPage) }
     val childPagerNestedScrollConnection = rememberPagerFlingPassThroughConnection(
         state = pagerState,
         orientation = Orientation.Horizontal,
@@ -116,6 +120,8 @@ fun ReadStyleContent(
                         styleConfig = styleConfig,
                         customIcons = readMenuCustomIcons,
                         bottomBarButtons = bottomBarButtons,
+                        initialTab = initialMenuTab,
+                        initialAdvancedAppearance = initialAdvancedAppearance,
                         onIntent = onIntent,
                     )
                 }
@@ -125,8 +131,8 @@ fun ReadStyleContent(
         val tabTitles = listOf(
             stringResource(R.string.read_config_global_theme),
             stringResource(R.string.read_config_menu_system),
-            stringResource(R.string.information),
-            stringResource(R.string.more_setting),
+            stringResource(R.string.read_config_header_footer),
+            stringResource(R.string.read_config_settings_tab),
         )
         CardTabRow(
             tabTitles = tabTitles,
@@ -146,6 +152,7 @@ fun ReadStyleContent(
                 }
             },
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            scrollable = true,
         )
     }
 }

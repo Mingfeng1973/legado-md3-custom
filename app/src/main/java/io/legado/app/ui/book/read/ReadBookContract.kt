@@ -298,6 +298,8 @@ data class ReadBookUiState(
     val translationMode: Boolean = false,
     val translationStatus: TranslationChapterStatus = TranslationChapterStatus.Idle,
     val menuState: ReadBookMenuState = ReadBookMenuState(),
+    /** Search deep link that tells the reader menu which tab/sheet to open first. */
+    val menuDeepLink: ReaderMenuDeepLink? = null,
     // Ordered modal layers; opening a child retains its parent.
     val sheetStack: ImmutableList<ReadBookSheet> = persistentListOf(),
     /** Saved source waiting for the retained change-source sheet to repeat its search. */
@@ -634,6 +636,7 @@ sealed interface ReadBookIntent {
     data object ShowMenu : ReadBookIntent
     data object HideMenu : ReadBookIntent
     data class OpenReadMenuRoute(val route: ReadBookMenuRoute) : ReadBookIntent
+    data class OpenReaderMenuTarget(val targetId: String) : ReadBookIntent
     /**
      * Tab 切换用：**替换栈顶**而不是 push —— 主题弹窗顶部"主题/排版"分段切换走这条，
      * 这样在排版面板按返回是回主菜单，而不是回到上一个 Tab。

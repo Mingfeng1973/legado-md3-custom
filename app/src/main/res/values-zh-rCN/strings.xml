@@ -1106,6 +1106,11 @@
     <string name="error">错误</string>
     <string name="show_brightness_view">显示亮度调节控件</string>
     <string name="edge_brightness_gesture">左右边缘上下滑动调亮度</string>
+    <string name="read_brightness_section">屏幕亮度</string>
+    <string name="read_brightness_edge_gesture_title">屏幕边缘上下滑动</string>
+    <string name="read_brightness_eye_protection_summary">暖色护眼，可调强度与定时</string>
+    <string name="read_hide_status_bar_summary">收起菜单后隐藏系统状态栏</string>
+    <string name="read_hide_navigation_bar_summary">收起菜单后隐藏系统导航栏</string>
     <string name="edge_brightness_gesture_summary">在屏幕左侧或右侧边缘单指上下滑动调节阅读亮度，菜单打开时不触发</string>
     <string name="edge_brightness_hud">亮度 %1$d%%</string>
     <string name="brightness_bar_off">关闭</string>
@@ -2605,6 +2610,31 @@
     <string name="read_menu_top_bar_title_capsule">标题胶囊布局</string>
     <string name="read_menu_bar_blur">模糊效果</string>
     <string name="read_menu_bar_liquid_glass">液态玻璃背景</string>
+    <string name="read_menu_appearance">外观</string>
+    <string name="read_menu_layout">布局</string>
+    <string name="read_menu_advanced_appearance">高级外观</string>
+    <string name="read_menu_advanced_appearance_summary">圆角、边框、模糊与文字颜色</string>
+    <string name="read_menu_corner_radius">菜单圆角</string>
+    <string name="read_menu_icon_rows_one">1 行</string>
+    <string name="read_menu_icon_rows_two">2 行</string>
+    <string name="read_settings_center">阅读设置</string>
+    <string name="read_settings_all_entry">全部阅读设置</string>
+    <string name="read_settings_all_summary">显示排版、翻页手势、辅助功能、菜单与界面</string>
+    <string name="read_config_header_footer">页眉页脚</string>
+    <string name="reader_menu_need_book">请先打开一本书，再从搜索结果进入阅读菜单设置</string>
+    <string name="reader_menu_floating_buttons_title">配置浮动图标</string>
+    <string name="reader_menu_bottom_buttons_title">配置底栏按钮</string>
+    <string name="settings_search_reader_menu_keywords">阅读菜单 菜单外观 菜单布局 工具栏 色板 配色 配色方案 圆角 边框 模糊 玻璃 顶栏 底栏 悬浮图标 浮动图标 按钮 图标 书签角标 选择菜单 段评高度 页眉 页脚 排版 边距 内边距</string>
+    <string name="read_config_settings_tab">设置</string>
+    <string name="button_layout_editor_title">按钮布局</string>
+    <string name="button_target_top_bar">顶栏</string>
+    <string name="button_target_floating">浮动图标</string>
+    <string name="button_target_bottom_bar">底栏</string>
+    <string name="button_layout_preview_empty">还没有启用按钮</string>
+    <string name="button_layout_preview_count">已启用 %1$d 个，备用 %2$d 个</string>
+    <string name="theme_group_colors">配色</string>
+    <string name="theme_group_home_navigation">首页与导航</string>
+    <string name="theme_group_reset">重置</string>
 
     <!-- 实验室 -->
     <string name="lab_setting">实验室</string>

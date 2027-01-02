@@ -91,6 +91,7 @@ import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isTrue
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.toStringArray
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers.IO
@@ -208,7 +209,7 @@ class ReadBookViewModel(
         }
     }
     private fun closeReadMenu() {
-        _uiState.update { it.copy(menuState = ReadBookMenuState()) }
+        _uiState.update { it.copy(menuState = ReadBookMenuState(), menuDeepLink = null) }
     }
     /**
      * 直接打开书籍详情（跳过阅读信息 Sheet，长按标题胶囊时使用）。
@@ -791,35 +792,74 @@ class ReadBookViewModel(
                 if (_uiState.value.menuVisible) {
                     _uiState.update {
                         readBookStyleConfigRepository.save()
-                        it.copy(menuState = ReadBookMenuState())
+                        it.copy(menuState = ReadBookMenuState(), menuDeepLink = null)
                     }
                 } else {
                     ensureReadingProgressSyncConfigured()
-                    _uiState.update { it.copy(menuState = ReadBookMenuState(visible = true)) }
+                    _uiState.update { it.copy(menuState = ReadBookMenuState(visible = true), menuDeepLink = null) }
                 }
             }
 
             is ReadBookIntent.ShowMenu -> {
                 ensureReadingProgressSyncConfigured()
-                _uiState.update { it.copy(menuState = ReadBookMenuState(visible = true)) }
+                _uiState.update { it.copy(menuState = ReadBookMenuState(visible = true), menuDeepLink = null) }
             }
 
             is ReadBookIntent.HideMenu -> _uiState.update {
                 readBookStyleConfigRepository.save()
-                it.copy(menuState = ReadBookMenuState())
+                it.copy(menuState = ReadBookMenuState(), menuDeepLink = null)
             }
 
             is ReadBookIntent.SwitchReadMenuRoute -> _uiState.update {
-                it.withMenuRoute(intent.route, replaceTop = true)
+                it.withMenuRoute(intent.route, replaceTop = true).copy(menuDeepLink = null)
             }
 
             is ReadBookIntent.OpenReadMenuRoute -> _uiState.update {
-                it.withMenuRoute(intent.route)
+                it.withMenuRoute(intent.route).copy(menuDeepLink = null)
+            }
+
+            is ReadBookIntent.OpenReaderMenuTarget -> {
+                val deepLink = ReaderMenuDeepLinks.resolve(intent.targetId) ?: return
+                ensureReadingProgressSyncConfigured()
+                _uiState.update { state ->
+                    val base = state.clearSheets()
+                    when (deepLink) {
+                        is ReaderMenuDeepLink.ReadStyle -> base.copy(
+                            menuState = ReadBookMenuState(
+                                visible = true,
+                                routeStack = persistentListOf(
+                                    ReadBookMenuRoute.Main,
+                                    ReadBookMenuRoute.ReadStyle,
+                                ),
+                            ),
+                            menuDeepLink = deepLink,
+                            menuHiddenBySheet = false,
+                        )
+
+                        is ReaderMenuDeepLink.ShowSheet -> base.withSheet(deepLink.sheet).copy(
+                            menuState = ReadBookMenuState(visible = true),
+                            menuDeepLink = deepLink,
+                            menuHiddenBySheet = false,
+                        )
+
+                        is ReaderMenuDeepLink.OpenRoute -> base.copy(
+                            menuState = ReadBookMenuState(
+                                visible = true,
+                                routeStack = persistentListOf(
+                                    ReadBookMenuRoute.Main,
+                                    deepLink.route,
+                                ),
+                            ),
+                            menuDeepLink = null,
+                            menuHiddenBySheet = false,
+                        )
+                    }
+                }
             }
 
             is ReadBookIntent.ReadMenuBack -> {
                 readBookStyleConfigRepository.save()
-                _uiState.update { it.withMenuBack() }
+                _uiState.update { it.withMenuBack().copy(menuDeepLink = null) }
             }
 
             is ReadBookIntent.OpenSearch -> {
@@ -1033,17 +1073,17 @@ class ReadBookViewModel(
             is ReadBookIntent.ShowSheet -> {
                 if (intent.sheet is ReadBookSheet.HighlightRuleConfig) {
                     highlightRuleDelegate.load()
-                    _uiState.update { it.withSheet(intent.sheet) }
+                    _uiState.update { it.withSheet(intent.sheet).copy(menuDeepLink = null) }
                 } else if (
                     intent.sheet is ReadBookSheet.ContentProcesses ||
                     intent.sheet is ReadBookSheet.TextProcessing
                 ) {
-                    _uiState.update { it.withSheet(intent.sheet) }
+                    _uiState.update { it.withSheet(intent.sheet).copy(menuDeepLink = null) }
                     contentProcessDelegate.load()
                 } else if (intent.sheet is ReadBookSheet.AiRewritePresetConfig) {
                     aiDelegate.openAiRewritePresetConfig()
                 } else {
-                    _uiState.update { it.withSheet(intent.sheet) }
+                    _uiState.update { it.withSheet(intent.sheet).copy(menuDeepLink = null) }
                 }
             }
 
@@ -2706,7 +2746,7 @@ class ReadBookViewModel(
             is ReadBookSheet.TextProcessing -> contentProcessDelegate.onSheetDismissed()
             else -> Unit
         }
-        _uiState.update { it.withDismissedSheet() }
+        _uiState.update { it.withDismissedSheet().copy(menuDeepLink = null) }
     }
 
     private fun exitSearch() {

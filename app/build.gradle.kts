@@ -133,7 +133,11 @@ android {
             versionNameSuffix = "-test"
         }
         getByName("debug") {
-            applicationIdSuffix = ".debug"
+            // 调试包默认与正式包并存（.debug 后缀）；传 -PkeepDebugAppId 时沿用同一包名，
+            // 用正式签名即可直接覆盖安装正式版、保留书库与设置，方便真机验收。
+            if (!project.hasProperty("keepDebugAppId")) {
+                applicationIdSuffix = ".debug"
+            }
             if (project.hasProperty("RELEASE_STORE_FILE")) {
                 signingConfig = signingConfigs.getByName("myConfig")
             }

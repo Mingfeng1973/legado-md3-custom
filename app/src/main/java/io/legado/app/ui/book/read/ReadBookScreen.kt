@@ -24,6 +24,8 @@ import io.legado.app.ui.book.read.sheet.AiRewritePresetConfigSheet
 import io.legado.app.ui.book.read.sheet.AiTextCleanSheet
 import io.legado.app.ui.book.read.sheet.AiTextRewriteSheet
 import io.legado.app.ui.book.read.sheet.BgTextConfigSheet
+import io.legado.app.ui.book.read.sheet.ButtonLayoutEditorSheet
+import io.legado.app.ui.book.read.sheet.ButtonLayoutTarget
 import io.legado.app.ui.book.read.sheet.ChangeChapterSourceSheet
 import io.legado.app.ui.book.read.sheet.ChapterSummarySheet
 import io.legado.app.ui.book.read.sheet.CharsetConfigSheet
@@ -49,7 +51,9 @@ import io.legado.app.ui.book.read.sheet.TitleBarActionConfigSheet
 import io.legado.app.ui.book.read.sheet.ToolButtonConfigSheet
 import io.legado.app.ui.book.read.sheet.UnderlineConfigSheet
 import io.legado.app.ui.book.readaloud.player.ReadAloudPlayerViewModel
+import io.legado.app.ui.config.ConfigTag
 import io.legado.app.ui.dict.DictSheet
+import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.components.FontFolderState
 import io.legado.app.ui.widget.components.FontSelectSheet
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
@@ -436,6 +440,7 @@ private fun ReadBookSheetContent(
     onResetBookmarkBadge: () -> Unit,
     onOpenBubbleManage: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val visibleState =
         if (sheetsVisible) state else state.copy(sheetStack = kotlinx.collections.immutable.persistentListOf())
 
@@ -559,10 +564,14 @@ private fun ReadBookSheetContent(
         )
     }
     if (state.activeSheet is ReadBookSheet.ToolButtonConfig) {
-        ToolButtonConfigSheet(
+        ButtonLayoutEditorSheet(
             show = visibleState.findSheet<ReadBookSheet.ToolButtonConfig>() != null,
-            items = state.menuConfig.bottomBarButtons,
-            customIcons = state.menuConfig.readMenuCustomIcons,
+            initialTarget = ButtonLayoutTarget.BottomBar,
+            bottomBarItems = state.menuConfig.bottomBarButtons,
+            titleBarButtonItems = state.menuConfig.titleBarButtons,
+            titleBarActionItems = state.menuConfig.titleBarActions,
+            titleBarCustomIcons = state.menuConfig.titleBarCustomIcons,
+            menuCustomIcons = state.menuConfig.readMenuCustomIcons,
             onDismissRequest = dismissSheet(visibleState.findSheet<ReadBookSheet.ToolButtonConfig>()),
             onIntent = onIntent,
         )
@@ -596,19 +605,27 @@ private fun ReadBookSheetContent(
         )
     }
     if (state.activeSheet is ReadBookSheet.FloatingBarIconConfig) {
-        FloatingBarIconConfigSheet(
+        ButtonLayoutEditorSheet(
             show = visibleState.findSheet<ReadBookSheet.FloatingBarIconConfig>() != null,
-            items = state.menuConfig.titleBarButtons,
-            customIcons = state.menuConfig.titleBarCustomIcons,
+            initialTarget = ButtonLayoutTarget.Floating,
+            bottomBarItems = state.menuConfig.bottomBarButtons,
+            titleBarButtonItems = state.menuConfig.titleBarButtons,
+            titleBarActionItems = state.menuConfig.titleBarActions,
+            titleBarCustomIcons = state.menuConfig.titleBarCustomIcons,
+            menuCustomIcons = state.menuConfig.readMenuCustomIcons,
             onDismissRequest = dismissSheet(visibleState.findSheet<ReadBookSheet.FloatingBarIconConfig>()),
             onIntent = onIntent,
         )
     }
     if (state.activeSheet is ReadBookSheet.TitleBarActionConfig) {
-        TitleBarActionConfigSheet(
+        ButtonLayoutEditorSheet(
             show = visibleState.findSheet<ReadBookSheet.TitleBarActionConfig>() != null,
-            items = state.menuConfig.titleBarActions,
-            customIcons = state.menuConfig.titleBarCustomIcons,
+            initialTarget = ButtonLayoutTarget.TopBar,
+            bottomBarItems = state.menuConfig.bottomBarButtons,
+            titleBarButtonItems = state.menuConfig.titleBarButtons,
+            titleBarActionItems = state.menuConfig.titleBarActions,
+            titleBarCustomIcons = state.menuConfig.titleBarCustomIcons,
+            menuCustomIcons = state.menuConfig.readMenuCustomIcons,
             onDismissRequest = dismissSheet(visibleState.findSheet<ReadBookSheet.TitleBarActionConfig>()),
             onIntent = onIntent,
         )
@@ -677,9 +694,15 @@ private fun ReadBookSheetContent(
     if (state.activeSheet is ReadBookSheet.MoreConfig) {
         MoreConfigSheet(
             show = visibleState.findSheet<ReadBookSheet.MoreConfig>() != null,
+            initialTab = (state.menuDeepLink as? ReaderMenuDeepLink.ShowSheet)?.moreConfigTab ?: 0,
             onDismissRequest = dismissSheet(visibleState.findSheet<ReadBookSheet.MoreConfig>()),
             preferences = preferences,
             onIntent = onIntent,
+            onOpenAllReadSettings = {
+                dismissSheet(visibleState.findSheet<ReadBookSheet.MoreConfig>())
+                onIntent(ReadBookIntent.HideMenu)
+                context.startActivity(MainActivity.createIntent(context, ConfigTag.READ_CONFIG))
+            },
             onOpenClickRegionalConfig = {
                 onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.ClickActionConfig))
             },
