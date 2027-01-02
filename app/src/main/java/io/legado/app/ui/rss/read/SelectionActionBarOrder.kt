@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import io.legado.app.R
 
 /**
- * 长按选中文字时浮动工具条（复制 / 全选 / 词典 / 分享）的项目顺序。
+ * 长按选中文字时浮动工具条（复制 / 全选 / 词典 / DictTango / 分享）的项目顺序。
  *
  * 顺序保存在 SharedPreferences 中，WebView 每次弹出工具条前重新读取，
  * 因此在设置页里调完立刻生效，不需要重启应用。
@@ -16,10 +16,14 @@ object SelectionActionBarOrder {
     /** 词典菜单项的 id，与系统 WebView 自带项（android.R.id.*）区分开。 */
     const val DICT_ITEM_ID = 1001
 
+    /** DictTango 菜单项的 id。 */
+    const val DICT_TANGO_ITEM_ID = 1002
+
     enum class Entry(val key: String, val itemId: Int, @StringRes val labelRes: Int) {
         Copy("copy", android.R.id.copy, R.string.copy),
         SelectAll("selectAll", android.R.id.selectAll, R.string.select_all),
         Dict("dict", DICT_ITEM_ID, R.string.dict),
+        DictTango("dictTango", DICT_TANGO_ITEM_ID, R.string.dict_tango_label),
         Share("share", android.R.id.shareText, R.string.share),
     }
 
@@ -29,12 +33,13 @@ object SelectionActionBarOrder {
         Entry.Copy.key,
         Entry.SelectAll.key,
         Entry.Dict.key,
+        Entry.DictTango.key,
         Entry.Share.key,
     )
 
     /**
-     * 当前的工具条顺序。存储内容缺项、多出未知项或整体不可解析时，
-     * 回退到默认顺序，保证工具条不会缺项。
+     * 当前的工具条顺序。未知项会被忽略，旧版本缺少的新项目按默认顺序补在后面；
+     * 存储内容整体不可解析时回退到默认顺序，保证工具条不会缺项。
      */
     fun entries(context: Context): List<Entry> {
         val stored = prefs(context).getString(ORDER_KEY, null)
@@ -42,8 +47,11 @@ object SelectionActionBarOrder {
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
             .orEmpty()
-        val parsed = stored.mapNotNull { key -> Entry.entries.firstOrNull { it.key == key } }
-        return if (parsed.size == Entry.entries.size) parsed else defaultEntries()
+        val parsed = stored.mapNotNull { key -> Entry.entries.firstOrNull { it.key == key } }.distinct()
+        // 旧版本存的顺序里可能还没有新加的项目（例如 DictTango），缺的按默认顺序补在后面，
+        // 这样既保留用户已调好的顺序，也不会让新项目直接缺失。
+        val merged = parsed + defaultEntries().filter { it !in parsed }
+        return merged.ifEmpty { defaultEntries() }
     }
 
     fun defaultEntries(): List<Entry> = DEFAULT_ORDER.mapNotNull { key ->

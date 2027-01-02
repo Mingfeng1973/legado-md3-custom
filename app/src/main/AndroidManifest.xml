@@ -524,6 +524,7 @@
     </application>
 
     <queries>
+        <package android:name="cn.jimex.dict" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="*" />

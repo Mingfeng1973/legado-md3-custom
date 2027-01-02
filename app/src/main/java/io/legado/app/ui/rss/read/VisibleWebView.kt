@@ -65,6 +65,7 @@ class VisibleWebView(
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                 val result = original?.onCreateActionMode(mode, menu) ?: false
                 menu.add(Menu.NONE, MENU_ID_DICT, 0, R.string.dict)
+                menu.add(Menu.NONE, MENU_ID_DICT_TANGO, 1, R.string.dict_tango_label)
                 rebuildMenuInConfiguredOrder(menu)
                 getSelectedText { }
                 return result
@@ -86,6 +87,16 @@ class VisibleWebView(
                                 } else {
                                     context.toastOnUi("未获取到选中文本，请重试")
                                 }
+                            }
+                        }, 200)
+                        mode.finish()
+                        true
+                    }
+
+                    MENU_ID_DICT_TANGO -> {
+                        postDelayed({
+                            getSelectedText { selectedText ->
+                                DictTangoLauncher.open(context, selectedText)
                             }
                         }, 200)
                         mode.finish()
@@ -177,6 +188,7 @@ class VisibleWebView(
     companion object {
         /** 词典项 id 由 [SelectionActionBarOrder] 统一维护，排序配置和菜单项共用同一个值。 */
         private const val MENU_ID_DICT = SelectionActionBarOrder.DICT_ITEM_ID
+        private const val MENU_ID_DICT_TANGO = SelectionActionBarOrder.DICT_TANGO_ITEM_ID
     }
 }
 
