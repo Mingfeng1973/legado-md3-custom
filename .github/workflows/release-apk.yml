@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v148
+      VERSION_TAG: v3.26.35-md3-zhcn-v149
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           chmod +x gradlew
           bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 22660
+          COMMIT_NUMBER: 22661
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
@@ -102,6 +102,8 @@ jobs:
             顺序可在「设置 → 其他 → 选中文本工具条顺序」里调整，改完立即生效并记住；
             v148：选中文字的工具条不再固定在屏幕顶端，改为贴着所选文字浮动（上方/下方按剩余空间自动翻转），
             落位算法与卡片样式复用阅读器内的选中菜单，「网页搜索」也纳入可排序项。
+            v149：订阅页列表条目加宽（页面左右边距收窄、卡片内部留白收紧、尾部按钮间距缩小），
+            长标题和地址不再轻易被截断；书源管理等同样用这套列表卡片的页面也一并变宽。
 
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}

@@ -564,13 +564,14 @@ fun RssScreen(
             state = listState,
             contentPadding = adaptiveContentPadding(
                 top = paddingValues.calculateTopPadding(),
-                bottom = 120.dp.coerceAtLeast(LocalBottomOverlayPadding.current)
+                bottom = 120.dp.coerceAtLeast(LocalBottomOverlayPadding.current),
+                // 左右只留窄边，把宽度尽量让给条目标题与地址。
+                horizontal = 6.dp
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item(key = "rss_shortcuts") {
                 RssShortcutRow(
-                    modifier = Modifier.padding(horizontal = 12.dp),
                     onRuleSub = onRuleSub,
                     onFavorites = onFavorites,
                 )
@@ -594,7 +595,6 @@ fun RssScreen(
                 ReorderableSelectionItem(
                     state = reorderableState,
                     key = item.id,
-                    modifier = Modifier.padding(horizontal = 12.dp),
                     reorderIndex = rules.indexOf(item),
                     reorderItemCount = rules.size,
                     onMoveItem = { from, to ->

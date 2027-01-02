@@ -11,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -173,7 +174,7 @@ fun SelectionItemCardContent(
             visible = inSelectionMode || leadingContent != null
         ) {
             Box(
-                modifier = Modifier.padding(start = 12.dp),
+                modifier = Modifier.padding(start = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
@@ -226,6 +227,13 @@ fun SelectionItemCardContent(
                     // 同上：多选模式下清空内部容器语义，避免标题文本成为第二个焦点。
                     modifier = Modifier.weight(1f)
                         .then(if (inSelectionMode) Modifier.clearAndSetSemantics { } else Modifier),
+                    // 默认左右 16/24dp 的留白太宽，标题容易被尾部按钮挤到截断，这里收紧。
+                    contentPadding = PaddingValues(
+                        start = 4.dp,
+                        end = 4.dp,
+                        top = 6.dp,
+                        bottom = 6.dp,
+                    ),
                     supportingContent = when {
                         supportingContent != null -> supportingContent
                         !subtitle.isNullOrBlank() -> {
@@ -254,9 +262,9 @@ fun SelectionItemCardContent(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
-                .padding(end = 8.dp)
+                .padding(end = 4.dp)
         ) {
             onEnabledChange?.let {
                 AdaptiveSwitch(
