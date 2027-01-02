@@ -62,14 +62,18 @@ class VisibleWebView(
         return object : ActionMode.Callback {
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                 val result = original?.onCreateActionMode(mode, menu) ?: false
-                menu.add(Menu.NONE, MENU_ID_DICT, 0, R.string.dict)
+                menu.add(Menu.NONE, MENU_ID_DICT, menuOrderRank(MENU_ID_DICT) ?: 0, R.string.dict)
+                applyMenuOrder(menu)
                 getSelectedText { }
                 return result
             }
 
             override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+                val result = original?.onPrepareActionMode(mode, menu) ?: false
                 updateDictMenuItem(menu)
-                return original?.onPrepareActionMode(mode, menu) ?: false
+                // 系统可能在 prepare 阶段补项，这里再排一次，保证顺序稳定。
+                applyMenuOrder(menu)
+                return result
             }
 
             override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
@@ -96,6 +100,45 @@ class VisibleWebView(
                 original?.onDestroyActionMode(mode)
             }
         }
+    }
+
+    private fun applyMenuOrder(menu: Menu) {
+        val hasRecognizedSystemItem = (0 until menu.size()).any { index ->
+            val itemId = menu.getItem(index).itemId
+            itemId != MENU_ID_DICT && MENU_ORDER.indexOf(itemId) >= 0
+        }
+        if (!hasRecognizedSystemItem) {
+            // 认不出系统项时（不同 WebView 实现下菜单 id 可能不同），退化为"词典排在第二位"，
+            // 至少不会把词典抢到工具条最前面。
+            var systemSlot = 0
+            for (index in 0 until menu.size()) {
+                val item = menu.getItem(index)
+                val targetOrder = if (item.itemId == MENU_ID_DICT) {
+                    1
+                } else {
+                    val order = if (systemSlot == 0) 0 else systemSlot + 1
+                    systemSlot++
+                    order
+                }
+                if (item.order != targetOrder) {
+                    item.order = targetOrder
+                }
+            }
+            return
+        }
+        var nextOrder = MENU_ORDER.size
+        for (index in 0 until menu.size()) {
+            val item = menu.getItem(index)
+            val targetOrder = menuOrderRank(item.itemId) ?: nextOrder++
+            if (item.order != targetOrder) {
+                item.order = targetOrder
+            }
+        }
+    }
+
+    private fun menuOrderRank(itemId: Int): Int? {
+        val index = MENU_ORDER.indexOf(itemId)
+        return if (index >= 0) index else null
     }
 
     private fun updateDictMenuItem(menu: Menu) {
@@ -125,6 +168,20 @@ class VisibleWebView(
 
     companion object {
         private const val MENU_ID_DICT = 1001
+
+        /**
+         * 长按选中文本时浮动工具条的显示顺序。
+         *
+         * 这里列出的菜单项按数组先后排在最前面；没列出的项（如系统自带的「网页搜索」）
+         * 不会消失，而是排在它们之后并保持原有相对顺序。
+         * 想换顺序只需调整这个数组；被当前选择内容隐藏的项（如「剪切」「粘贴」）会自动跳过。
+         */
+        private val MENU_ORDER = intArrayOf(
+            android.R.id.copy,      // 复制
+            android.R.id.selectAll,  // 全选
+            MENU_ID_DICT,            // 词典
+            android.R.id.shareText,  // 分享
+        )
     }
 }
 

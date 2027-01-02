@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERSION_TAG: v3.26.35-md3-zhcn-v143
+      VERSION_TAG: v3.26.35-md3-zhcn-v144
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           chmod +x gradlew
           bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppCoreRelease -PenableAbiSplits=false --no-daemon --no-configuration-cache
         env:
-          COMMIT_NUMBER: 22655
+          COMMIT_NUMBER: 22656
           APP_VERSION_NAME: 3.26.35
 
       - name: Verify APK
@@ -97,7 +97,8 @@ jobs:
             添加的订阅以列表展示；原订阅源管理功能并入订阅主页（点条目看文章、
             开关启停、铅笔编辑、置顶/分组/删除），不常用功能收进「批量管理」；
             Atom 订阅文章链接解析修复（不再显示 XML 原文）；
-            订阅文章阅读支持字号调节（75%～200%，自动记住）。
+            订阅文章阅读支持字号调节（75%～200%，自动记住）；
+            长按选中文本的浮动工具条支持自定义项目顺序（默认复制→全选→词典→分享→网页搜索）。
 
             直接下载 APK 安装即可（已签名，包名 io.legato.kazusa）。
           files: ${{ steps.apk.outputs.path }}
