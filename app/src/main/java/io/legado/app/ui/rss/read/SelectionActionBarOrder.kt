@@ -29,11 +29,13 @@ object SelectionActionBarOrder {
 
     private const val PREFS_NAME = "selection_action_bar"
     private const val ORDER_KEY = "order"
+    // DictTango 放第一位：工具条一级按钮数量有限（通常 4 个），
+    // 排在最前才能默认直接露出来，其余项进「更多」。
     private val DEFAULT_ORDER = listOf(
+        Entry.DictTango.key,
         Entry.Copy.key,
         Entry.SelectAll.key,
         Entry.Dict.key,
-        Entry.DictTango.key,
         Entry.Share.key,
     )
 
@@ -48,10 +50,15 @@ object SelectionActionBarOrder {
             ?.filter { it.isNotEmpty() }
             .orEmpty()
         val parsed = stored.mapNotNull { key -> Entry.entries.firstOrNull { it.key == key } }.distinct()
-        // 旧版本存的顺序里可能还没有新加的项目（例如 DictTango），缺的按默认顺序补在后面，
-        // 这样既保留用户已调好的顺序，也不会让新项目直接缺失。
-        val merged = parsed + defaultEntries().filter { it !in parsed }
-        return merged.ifEmpty { defaultEntries() }
+        if (parsed.isEmpty()) return defaultEntries()
+        // 旧版本存的顺序里还没有 DictTango：直接放到最前面，让它默认露在一级工具条上；
+        // 其余项目保留用户已调好的顺序，其他缺少的项目补在后面。
+        val ordered = buildList {
+            if (Entry.DictTango !in parsed) add(Entry.DictTango)
+            addAll(parsed)
+            defaultEntries().forEach { entry -> if (entry !in parsed) add(entry) }
+        }.distinct()
+        return ordered.ifEmpty { defaultEntries() }
     }
 
     fun defaultEntries(): List<Entry> = DEFAULT_ORDER.mapNotNull { key ->
